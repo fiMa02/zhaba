@@ -3,7 +3,7 @@
 :root[data-ui=tsinnyk] {
   --bg: #F6F2EA;
   --surface: #FFFDF8;
-  --surface-2: #EFE9DC;
+  --surface-2: var(--btn);
   --media: #FFFFFF;
   --ink: #2E2A26;
   --ink-2: #55524A;
@@ -32,6 +32,21 @@
   --r-sm: 10px;
   --f-display: "Dela Gothic One", "Golos Text", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, monospace;
+  --paper: #FFFFFF;
+  --photo: #FFFFFF;
+  --tag: #F4F0E6;
+  --btn: #EFE9DC;
+  --btn-hover: #E6DFCF;
+  --btn-2: #F1ECE1;
+  --dot-on: #DCD5C5;
+  --dot-hover: #CFC8B8;
+  --sale-soft-2: #F3CFC4;
+  --sale-wash: #FCEFEA;
+  --wash: #FBF8F2;
+  --pink: #F3B9A9;
+  --top-bg: rgba(246, 242, 234, .94);
+  --tag-ink: #2E2A26;
+  color-scheme: light;
 }
 :root[data-ui=tsinnyk] body { font-family: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif; }
 
@@ -53,7 +68,7 @@
 
 /* ---------- Шапка ---------- */
 :root[data-ui=tsinnyk] .top {
-  background: rgba(246, 242, 234, .92);
+  background: var(--top-bg);
   border-bottom: 1.5px solid var(--ink);
 }
 :root[data-ui=tsinnyk] .logo { gap: 10px; }
@@ -96,11 +111,11 @@
 @media (hover: hover) {
   :root[data-ui=tsinnyk] .card:hover { border-color: var(--ink); transform: translateY(-3px) rotate(-.4deg); box-shadow: var(--shadow-hover); }
 }
-:root[data-ui=tsinnyk] .card__media { margin: 0; border-radius: 15px 15px 0 0; background: #fff; }
+:root[data-ui=tsinnyk] .card__media { margin: 0; border-radius: 15px 15px 0 0; background: var(--photo); }
 :root[data-ui=tsinnyk] .card__img { padding: 14px; }
 :root[data-ui=tsinnyk] .card__body {
   position: relative; margin: -14px 8px 8px; padding: 12px 12px 10px 12px; border-radius: 12px;
-  background: #F4F0E6; gap: 6px;
+  background: var(--tag); gap: 6px;
 }
 /* Акційна картка — жовтий цінник; чесна знижка — зелена позначка. */
 :root[data-ui=tsinnyk] .card:has(.price--sale) .card__body { background: var(--butter); transform: rotate(-.6deg); box-shadow: 0 6px 14px rgba(46, 42, 38, .12); }
@@ -136,7 +151,7 @@
 .ts-hero__photo { display: block; text-decoration: none; color: inherit; }
 .ts-hero__photo img {
   display: block; width: 100%; height: clamp(260px, 36vw, 420px); object-fit: contain; box-sizing: border-box;
-  padding: 20px 20px 64px; background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(46, 42, 38, .08);
+  padding: 20px 20px 64px; background: var(--photo); border-radius: 20px; box-shadow: 0 10px 30px rgba(46, 42, 38, .08);
 }
 .ts-tag {
   position: relative; z-index: 1; display: block; margin: -50px 46% 0 20px; background: var(--butter); border-radius: 14px;
@@ -159,7 +174,7 @@
 .ts-dots { display: flex; gap: 6px; margin-top: 18px; }
 .ts-dots button { flex: 1; height: 4px; border: 0; padding: 0; border-radius: 2px; background: var(--line); cursor: pointer; }
 .ts-dots button[aria-current] { background: var(--ink); }
-.ts-proto { position: relative; background: #fff; border: 1.5px solid var(--ink); border-radius: 18px; padding: 24px 24px 72px; }
+.ts-proto { position: relative; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 18px; padding: 24px 24px 72px; }
 .ts-proto__h { display: block; font: 700 13px var(--f-mono); letter-spacing: .06em; margin-bottom: 14px; }
 .ts-proto__row { display: flex; gap: 8px; align-items: baseline; font: 500 13.5px/1.5 var(--f-mono); margin: 6px 0; }
 .ts-proto__row span:nth-child(2) { flex: 1; border-bottom: 2px dotted var(--muted); }
@@ -170,10 +185,10 @@
 }
 
 /* ---------- Сторінка товару ---------- */
-:root[data-ui=tsinnyk] .product__media { background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(46, 42, 38, .08); }
+:root[data-ui=tsinnyk] .product__media { background: var(--photo); border-radius: 20px; box-shadow: 0 10px 30px rgba(46, 42, 38, .08); }
 :root[data-ui=tsinnyk] .product h1 { font-weight: 600; }
 :root[data-ui=tsinnyk] .product__price {
-  display: inline-flex; position: relative; background: #F4F0E6; border-radius: 14px; padding: 14px 18px 12px 40px; margin: 6px 0 10px;
+  display: inline-flex; position: relative; background: var(--tag); border-radius: 14px; padding: 14px 18px 12px 40px; margin: 6px 0 10px;
 }
 :root[data-ui=tsinnyk] .product__price:has(.price--sale) { background: var(--butter); transform: rotate(-.8deg); box-shadow: 0 12px 30px rgba(46, 42, 38, .12); }
 :root[data-ui=tsinnyk] .product__price::before {
@@ -198,7 +213,7 @@
   :root[data-ui=tsinnyk] .tabbar { background: var(--deep); border-color: var(--deep); }
   :root[data-ui=tsinnyk] .tabbar a { color: #B8E3A0; }
   :root[data-ui=tsinnyk] .tabbar a[aria-current] { color: var(--deep); background: var(--butter); }
-  :root[data-ui=tsinnyk] .tabbar a[data-tab="fav"][aria-current] { color: var(--deep); background: #F3B9A9; }
+  :root[data-ui=tsinnyk] .tabbar a[data-tab="fav"][aria-current] { color: var(--deep); background: var(--pink); }
   :root[data-ui=tsinnyk] .logo svg.ts-frog { width: 38px; height: 33px; }
   :root[data-ui=tsinnyk] .logo b { font-size: 22px; }
   .ts-mode span { display: none; }
@@ -233,7 +248,7 @@
   border-radius: 16px; text-decoration: none; color: var(--ink); transition: transform .15s;
 }
 .ts-fake:hover { transform: translateY(-2px); }
-.ts-fake img { flex: none; width: 88px; height: 88px; object-fit: contain; background: #fff; border-radius: 12px; }
+.ts-fake img { flex: none; width: 88px; height: 88px; object-fit: contain; background: var(--photo); border-radius: 12px; }
 .ts-fake__body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ts-fake__name { font-weight: 600; font-size: 14.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; }
 .ts-strike { position: relative; }
@@ -252,7 +267,7 @@
 .ts-shelf__item:hover { transform: translateY(-3px); }
 .ts-shelf__top { display: flex; justify-content: space-between; }
 .ts-shelf__top b { color: var(--sale); }
-.ts-shelf__item img { width: 100%; height: 120px; object-fit: contain; background: #fff; border-radius: 10px; }
+.ts-shelf__item img { width: 100%; height: 120px; object-fit: contain; background: var(--photo); border-radius: 10px; }
 .ts-shelf__name { font-size: 13.5px; font-weight: 500; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ts-shelf__price { display: flex; align-items: flex-end; gap: 8px; margin-top: auto; }
 .ts-shelf__price .ts-disp { font-size: 26px; line-height: .9; letter-spacing: -.03em; }
@@ -260,7 +275,7 @@
 .ts-shelf__price s { color: var(--ink-2); }
 
 .ts-receipt {
-  position: relative; background: #fff; padding: 22px 20px 28px; font: 500 12.5px/1.5 var(--f-mono); color: var(--ink);
+  position: relative; background: var(--paper); padding: 22px 20px 28px; font: 500 12.5px/1.5 var(--f-mono); color: var(--ink);
   box-shadow: var(--shadow); transform: rotate(.8deg);
   -webkit-mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 14px 100% repeat-x;
           mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 14px 100% repeat-x;
@@ -305,7 +320,7 @@
 .ts-sorts button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .ts-showmore { font: 700 13px var(--f-mono) !important; letter-spacing: .04em; border: 1.5px solid var(--ink) !important; border-radius: 12px !important; background: transparent !important; padding: 12px 24px !important; }
 :root[data-ui=tsinnyk] .card.ts-best { position: relative; border-color: var(--accent); background: var(--accent-soft); }
-:root[data-ui=tsinnyk] .card.ts-best .card__body { background: #fff; }
+:root[data-ui=tsinnyk] .card.ts-best .card__body { background: var(--paper); }
 .ts-flag {
   position: absolute; z-index: 3; top: -11px; left: 12px; background: var(--accent); color: #fff; font: 700 10.5px var(--f-mono);
   letter-spacing: .04em; padding: 4px 9px; border-radius: 7px; transform: rotate(-2deg); white-space: nowrap;
@@ -331,7 +346,7 @@
 .ts-sug__brands button { border: 1.5px solid var(--ink); background: transparent; border-radius: 999px; padding: 5px 12px; font: 600 13px "Golos Text", sans-serif; cursor: pointer; color: var(--ink); }
 .ts-sug__brands button:hover { background: var(--ink); color: var(--bg); }
 .ts-sug__item { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; text-decoration: none; color: var(--ink); }
-.ts-sug__item img { width: 48px; height: 48px; object-fit: contain; background: #fff; border-radius: 8px; flex: none; }
+.ts-sug__item img { width: 48px; height: 48px; object-fit: contain; background: var(--photo); border-radius: 8px; flex: none; }
 .ts-sug__item > span { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .ts-sug__name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ts-sug__item .ts-mono { color: var(--ink-2); font-size: 11px; }
@@ -346,7 +361,7 @@
 :root[data-ui=tsinnyk] .product:has(.ts-crumbs) .back, :root[data-ui=tsinnyk] #app:has(.ts-crumbs) > .back { display: none; }
 .ts-pleft { min-width: 0; }
 .ts-ptag {
-  position: relative; z-index: 1; margin: -48px 14px 0 18px; background: #F4F0E6; border-radius: 14px; padding: 14px 16px 12px 40px;
+  position: relative; z-index: 1; margin: -48px 14px 0 18px; background: var(--tag); border-radius: 14px; padding: 14px 16px 12px 40px;
   box-shadow: 0 12px 30px rgba(46, 42, 38, .12);
 }
 .ts-ptag--sale { background: var(--butter); transform: rotate(-1deg); }
@@ -370,7 +385,7 @@
 :root[data-ui=tsinnyk] .ts-ptag .product__price .price { font-size: 44px; }
 
 /* ================= Шапка як на макеті ================= */
-:root[data-ui=tsinnyk] .top { background: rgba(246, 242, 234, .96); }
+:root[data-ui=tsinnyk] .top { background: var(--top-bg); }
 :root[data-ui=tsinnyk] .top__row { padding-block: 16px 10px; gap: 16px 28px; align-items: center; }
 :root[data-ui=tsinnyk] .logo { align-items: flex-end; gap: 12px; }
 :root[data-ui=tsinnyk] .logo svg.ts-frog { width: 58px; height: 51px; transition: width .2s, height .2s; }
@@ -389,7 +404,7 @@
 :root[data-ui=tsinnyk] #cartLink { order: 2; background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-ui=tsinnyk] #cartLink:hover { background: var(--deep); border-color: var(--deep); }
 :root[data-ui=tsinnyk] .fav-link:hover, :root[data-ui=tsinnyk] .place-chip:hover { background: var(--accent-soft); border-color: var(--ink); }
-:root[data-ui=tsinnyk] #favLink[aria-current] { background: #F3B9A9; color: var(--ink); border-color: var(--ink); }
+:root[data-ui=tsinnyk] #favLink[aria-current] { background: var(--pink); color: var(--ink); border-color: var(--ink); }
 :root[data-ui=tsinnyk] #favLink[aria-current] svg { fill: var(--sale); stroke: var(--sale); }
 :root[data-ui=tsinnyk] #statsLink[aria-current], :root[data-ui=tsinnyk] #settingsLink[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 :root[data-ui=tsinnyk] .ts-navlabel { font-size: 15px; }
@@ -402,7 +417,7 @@
 /* Рядок пошуку: «ПОШУК →» і великий шрифт */
 :root[data-ui=tsinnyk] .filters { padding-bottom: 14px; }
 :root[data-ui=tsinnyk] .search {
-  gap: 16px; padding: 8px 10px 8px 20px; border-radius: 18px; border: 1.5px solid var(--ink); background: #fff;
+  gap: 16px; padding: 8px 10px 8px 20px; border-radius: 18px; border: 1.5px solid var(--ink); background: var(--paper);
 }
 :root[data-ui=tsinnyk] .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 :root[data-ui=tsinnyk] .search > svg { display: none; }
@@ -412,7 +427,7 @@
 }
 :root[data-ui=tsinnyk] .search input::placeholder { color: #C9C3B4; }
 :root[data-ui=tsinnyk] .search input::-webkit-search-cancel-button { display: none; }
-.ts-clear { flex: none; width: 40px; height: 40px; border-radius: 20px; border: 0; background: #F1ECE1; display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink); }
+.ts-clear { flex: none; width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--btn-2); display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--ink); }
 .ts-clear[hidden] { display: none; }
 .ts-clear:hover { background: var(--line); }
 .ts-clear svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
@@ -462,7 +477,7 @@
 .ts-where__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
 .ts-where__tag {
   position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 12px 36px; border-radius: 14px;
-  background: #F4F0E6; text-decoration: none; color: var(--ink); transition: transform .15s;
+  background: var(--tag); text-decoration: none; color: var(--ink); transition: transform .15s;
 }
 .ts-where__tag::before { content: ""; position: absolute; left: 13px; top: 17px; width: 11px; height: 11px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--ink); }
 .ts-where__tag:hover { transform: translateY(-2px) rotate(-.5deg); }
@@ -474,3 +489,360 @@
 .ts-where__price { font-size: 30px; line-height: .9; letter-spacing: -.03em; }
 .ts-where__price sup { font-size: .45em; vertical-align: top; }
 .ts-where__sub { color: var(--ink-2); font-size: 11px; }
+
+/* ================= Шапка: м'які кнопки й поле пошуку без рамок ================= */
+:root[data-ui=tsinnyk] .place-chip,
+:root[data-ui=tsinnyk] .fav-link {
+  height: 42px; border: 0; border-radius: 14px; background: var(--btn); color: var(--ink); box-shadow: none;
+  transition: background .15s, color .15s;
+}
+:root[data-ui=tsinnyk] .fav-link { width: 42px; }
+:root[data-ui=tsinnyk] .place-chip svg { stroke: var(--accent); }
+:root[data-ui=tsinnyk] .fav-link:hover, :root[data-ui=tsinnyk] .place-chip:hover { background: var(--btn-hover); border: 0; }
+:root[data-ui=tsinnyk] #favLink, :root[data-ui=tsinnyk] #cartLink { padding: 0 16px 0 13px; }
+:root[data-ui=tsinnyk] #cartLink { background: var(--accent); color: #fff; }
+:root[data-ui=tsinnyk] #cartLink:hover { background: var(--deep); }
+:root[data-ui=tsinnyk] #favLink[aria-current] { background: var(--sale-soft); color: var(--sale); border: 0; }
+:root[data-ui=tsinnyk] #statsLink[aria-current], :root[data-ui=tsinnyk] #settingsLink[aria-current] { background: var(--accent-soft); color: var(--deep); border: 0; }
+:root[data-ui=tsinnyk] .ts-navlabel { font-size: 14.5px; font-weight: 600; }
+:root[data-ui=tsinnyk] .place-chip .chain { border-radius: 6px; }
+
+:root[data-ui=tsinnyk] .search {
+  gap: 12px; padding: 6px 8px 6px 18px; border: 0; border-radius: 16px; background: var(--paper);
+  box-shadow: 0 1px 2px rgba(46, 42, 38, .05), 0 6px 20px rgba(46, 42, 38, .08);
+}
+:root[data-ui=tsinnyk] .search:focus-within { border: 0; box-shadow: 0 0 0 3px var(--accent-soft), 0 6px 20px rgba(46, 42, 38, .1); }
+:root[data-ui=tsinnyk] .search > svg { display: block; width: 21px; height: 21px; stroke: var(--muted); }
+:root[data-ui=tsinnyk] .search:focus-within > svg { stroke: var(--accent); }
+:root[data-ui=tsinnyk] .ts-search-label { display: none; }
+:root[data-ui=tsinnyk] .search input { font: 500 17px/1.3 "Golos Text", system-ui, sans-serif; padding: 10px 0; letter-spacing: 0; }
+:root[data-ui=tsinnyk] .search input::placeholder { color: var(--muted); }
+:root[data-ui=tsinnyk] .ts-clear { width: 34px; height: 34px; background: var(--btn-2); }
+:root[data-ui=tsinnyk] .scan-btn { width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--btn-2); color: var(--ink-2); }
+:root[data-ui=tsinnyk] .scan-btn:hover { background: var(--accent-soft); color: var(--deep); }
+:root[data-ui=tsinnyk] .scan-btn svg { width: 20px; height: 20px; }
+:root[data-ui=tsinnyk] .top.ts-compact .search { padding-block: 3px; }
+:root[data-ui=tsinnyk] .top.ts-compact .search input { font-size: 16px; padding: 8px 0; }
+:root[data-ui=tsinnyk] .top.ts-compact .scan-btn, :root[data-ui=tsinnyk] .top.ts-compact .ts-clear { width: 34px; height: 34px; }
+@media (max-width: 720px) {
+  :root[data-ui=tsinnyk] .search input { font-size: 16px; }
+  :root[data-ui=tsinnyk] .place-chip { height: 38px; }
+}
+
+/* ================= Без рамок усюди: м'які кнопки, картки й панелі ================= */
+/* Кнопки й перемикачі — кремові «таблетки» без рамок; вибране — темне або зелене. */
+.ts-hero__nav button,
+.ts-sorts button,
+.ts-chains button,
+.ts-sug__brands button,
+:root[data-ui=tsinnyk] .seg button,
+:root[data-ui=tsinnyk] .btn,
+:root[data-ui=tsinnyk] .chip,
+:root[data-ui=tsinnyk] .pill,
+:root[data-ui=tsinnyk] .chip-toggle span,
+:root[data-ui=tsinnyk] .fpanel__head {
+  border: 0 !important; background: var(--btn); color: var(--ink); box-shadow: none;
+  transition: background .15s, color .15s;
+}
+.ts-hero__nav button:hover,
+.ts-sorts button:hover,
+.ts-chains button:hover,
+.ts-sug__brands button:hover,
+:root[data-ui=tsinnyk] .seg button:hover,
+:root[data-ui=tsinnyk] .btn:hover { background: var(--btn-hover); color: var(--ink); }
+.ts-hero__nav button { border-radius: 12px; }
+.ts-sorts button[aria-pressed=true],
+.ts-chains button[aria-pressed=true],
+:root[data-ui=tsinnyk] .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.ts-sorts button[aria-pressed=true] { background: var(--accent); color: #fff; }
+:root[data-ui=tsinnyk] .btn--primary { background: var(--accent); color: #fff; }
+:root[data-ui=tsinnyk] .btn--primary:hover { background: var(--deep); color: #fff; }
+:root[data-ui=tsinnyk] .chip-toggle input:checked + span { background: var(--accent); color: #fff; }
+.ts-showmore { border: 0 !important; background: var(--btn) !important; }
+.ts-showmore:hover { background: var(--btn-hover) !important; }
+.ts-reset { border: 0; background: var(--sale-soft); }
+.ts-reset:hover { background: var(--sale-soft-2); }
+.ts-range input { border: 0; background: var(--tag); }
+.ts-range input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* Картки, панелі, протокол, фільтри, підказки — без обведення, з легкою тінню. */
+:root[data-ui=tsinnyk] .card,
+:root[data-ui=tsinnyk] .panel,
+.ts-filters,
+.ts-proto,
+.ts-sug,
+.ts-fake {
+  border: 0 !important; box-shadow: 0 1px 2px rgba(46, 42, 38, .04), 0 6px 20px rgba(46, 42, 38, .07);
+}
+@media (hover: hover) { :root[data-ui=tsinnyk] .card:hover { border: 0; box-shadow: var(--shadow-hover); } }
+.ts-sug { box-shadow: 0 12px 40px rgba(46, 42, 38, .16); }
+.ts-sug__col + .ts-sug__col { border-left: 0; background: var(--wash); }
+@media (max-width: 720px) { .ts-sug__col + .ts-sug__col { border-top: 0; } }
+.ts-fake { background: var(--sale-wash); }
+.ts-proto--bad { background: var(--sale-wash); }
+:root[data-ui=tsinnyk] .card.ts-best { box-shadow: 0 0 0 2px var(--accent), 0 8px 24px rgba(47, 125, 79, .15); }
+:root[data-ui=tsinnyk] .fav-btn { border: 0; box-shadow: 0 1px 4px rgba(46, 42, 38, .12); }
+:root[data-ui=tsinnyk] .ok-box, :root[data-ui=tsinnyk] .warn-box { border: 0; }
+.ts-where__tag.is-this { outline: 0; box-shadow: 0 0 0 2px var(--line) inset; }
+
+/* Розділювачі — тонкі світлі лінії замість темних. */
+:root[data-ui=tsinnyk] .top { border-bottom: 1px solid var(--line); }
+:root[data-ui=tsinnyk] .section-head,
+.ts-sec__head { border-top: 1px solid var(--line); }
+:root[data-ui=tsinnyk] .foot { border-top: 1px solid var(--line); }
+.ts-more { border-bottom: 0; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+
+/* Слайдер: пагінація по центру зі стрілками */
+.ts-dots { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 20px; }
+.ts-dots .ts-dots__dot { flex: none; width: 22px; height: 4px; border: 0; padding: 0; border-radius: 2px; background: var(--line); cursor: pointer; transition: width .2s, background .2s; }
+.ts-dots .ts-dots__dot:hover { background: var(--dot-hover); }
+.ts-dots .ts-dots__dot[aria-current] { width: 40px; background: var(--ink); }
+.ts-dots .ts-dots__arrow {
+  flex: none; width: 36px; height: 36px; margin: 0 8px; border: 0; border-radius: 12px; background: var(--btn); color: var(--ink);
+  font: 700 16px var(--f-mono); cursor: pointer; display: grid; place-items: center; padding: 0; transition: background .15s;
+}
+.ts-dots .ts-dots__arrow:hover { background: var(--btn-hover); }
+@media (max-width: 520px) { .ts-dots .ts-dots__dot { width: 14px; } .ts-dots .ts-dots__dot[aria-current] { width: 26px; } .ts-dots .ts-dots__arrow { margin: 0 4px; } }
+
+/* Пагінація — на всю ширину слайдера, по центру; стрілки — круглі з шевроном */
+.ts-hero > .ts-dots { grid-column: 1 / -1; margin-top: 4px; gap: 7px; }
+.ts-dots .ts-dots__arrow {
+  width: 44px; height: 44px; margin: 0 14px; border-radius: 50%; background: var(--paper); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(46, 42, 38, .06), 0 4px 14px rgba(46, 42, 38, .1);
+  transition: background .15s, color .15s, transform .15s, box-shadow .15s;
+}
+.ts-dots .ts-dots__arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ts-dots .ts-dots__arrow:hover { background: var(--accent); color: #fff; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(47, 125, 79, .28); }
+.ts-dots .ts-dots__arrow:active { transform: scale(.95); }
+@media (max-width: 520px) { .ts-dots .ts-dots__arrow { width: 38px; height: 38px; margin: 0 6px; } }
+@media (max-width: 860px) { .ts-hero > .ts-dots { order: 1; margin-top: 0; } .ts-hero > .ts-proto { order: 2; } }
+
+/* ================= Анімація слайдера й пагінації ================= */
+/* Пагінація: поточна риска довша й заповнюється за 5 с — це й є відлік до наступного товару. */
+.ts-dots .ts-dots__dot { position: relative; overflow: hidden; transition: width .35s cubic-bezier(.2, .7, .2, 1), background .2s; }
+.ts-dots .ts-dots__dot[aria-current] { width: 44px; background: var(--dot-on); animation: ts-dot-grow .35s cubic-bezier(.2, .7, .2, 1); }
+.ts-dots .ts-dots__dot[aria-current]::after {
+  content: ""; position: absolute; inset: 0; background: var(--ink); border-radius: inherit; transform-origin: left;
+  animation: ts-progress var(--ts-auto, 5s) linear forwards;
+}
+.ts-hero.is-paused .ts-dots__dot[aria-current]::after { animation-play-state: paused; }
+@keyframes ts-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ts-dot-grow { from { width: 22px; } }
+@media (max-width: 520px) { .ts-dots .ts-dots__dot[aria-current] { width: 30px; } @keyframes ts-dot-grow { from { width: 14px; } } }
+
+/* Слайд: фото виїжджає з боку перемикання, цінник «падає» з легким поворотом, рядки протоколу з'являються по черзі, печатка «ставиться». */
+.ts-hero__photo { overflow: hidden; border-radius: 20px; }
+.ts-hero--next .ts-hero__photo img { animation: ts-in-right .5s cubic-bezier(.2, .7, .2, 1) both; }
+.ts-hero--prev .ts-hero__photo img { animation: ts-in-left .5s cubic-bezier(.2, .7, .2, 1) both; }
+.ts-hero--next .ts-tag, .ts-hero--prev .ts-tag { animation: ts-tag-in .55s .1s cubic-bezier(.3, 1.4, .5, 1) both; }
+.ts-hero--next .ts-proto__row, .ts-hero--prev .ts-proto__row,
+.ts-hero--next .ts-proto p, .ts-hero--prev .ts-proto p { animation: ts-fade-up .35s both; }
+.ts-hero--next .ts-proto__row:nth-of-type(2), .ts-hero--prev .ts-proto__row:nth-of-type(2) { animation-delay: .05s; }
+.ts-hero--next .ts-proto__row:nth-of-type(3), .ts-hero--prev .ts-proto__row:nth-of-type(3) { animation-delay: .1s; }
+.ts-hero--next .ts-proto__row:nth-of-type(4), .ts-hero--prev .ts-proto__row:nth-of-type(4) { animation-delay: .15s; }
+.ts-hero--next .ts-proto__row:nth-of-type(5), .ts-hero--prev .ts-proto__row:nth-of-type(5) { animation-delay: .2s; }
+.ts-hero--next .ts-proto__row:nth-of-type(6), .ts-hero--prev .ts-proto__row:nth-of-type(6) { animation-delay: .25s; }
+.ts-hero--next .ts-proto p, .ts-hero--prev .ts-proto p { animation-delay: .3s; }
+.ts-hero--next .ts-stamp, .ts-hero--prev .ts-stamp { animation: ts-stamp .4s .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes ts-in-right { from { opacity: 0; transform: translateX(60px) scale(.97); } }
+@keyframes ts-in-left { from { opacity: 0; transform: translateX(-60px) scale(.97); } }
+@keyframes ts-tag-in { from { opacity: 0; transform: translateY(-18px) rotate(-5deg); } }
+@keyframes ts-fade-up { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ts-stamp { from { opacity: 0; transform: rotate(-14deg) scale(1.7); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-hero *, .ts-dots .ts-dots__dot { animation: none !important; transition: none !important; }
+  .ts-dots .ts-dots__dot[aria-current]::after { animation: none !important; transform: scaleX(1); }
+}
+/* Біла картка фото стоїть на місці, а всередині неї їде сам товар. */
+.ts-hero__photo { background: var(--photo); box-shadow: 0 10px 30px rgba(46, 42, 38, .08); }
+.ts-hero__photo img { box-shadow: none; }
+
+/* Цінник у слайдері — на 10% більший */
+.ts-tag { margin: -55px 41% 0 20px; padding: 15px 18px 13px 44px; border-radius: 15px; }
+@media (max-width: 600px) { .ts-tag { margin-right: 12px; } }
+.ts-tag::before { left: 16px; width: 14px; height: 14px; margin-top: -7px; }
+.ts-tag__meta { font-size: 12px; }
+.ts-tag__name { font-size: 16.5px; margin: 5px 0 9px; }
+.ts-tag__price { font-size: 55px; }
+.ts-tag__price sup { font-size: 22px; }
+.ts-tag__old s { font-size: 16.5px; }
+.ts-tag__old i { width: 88px; height: 18px; }
+@media (max-width: 520px) { .ts-tag__price { font-size: 46px; } }
+
+/* Заглушка без фото: заповнює рамку фото, без «множення» кольорів */
+img.ts-nophoto { object-fit: cover !important; mix-blend-mode: normal !important; padding: 0 !important; background: var(--tag) !important; }
+.ts-hero__photo img.ts-nophoto { object-fit: contain !important; padding: 20px 20px 64px !important; }
+
+
+/* ================= Жаба-мандрівниця ================= */
+.ts-hopper {
+  position: absolute; left: 0; top: 0; z-index: 15; width: 44px; height: 42px; padding: 0; border: 0; background: none;
+  cursor: pointer; transform-origin: 50% 100%; filter: drop-shadow(0 4px 4px rgba(46, 42, 38, .18)); will-change: transform;
+}
+.ts-hopper svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ts-hopper__legs { transition: transform .15s; transform-origin: 50% 90%; }
+.ts-hopper.is-jumping .ts-hopper__legs { transform: scaleY(1.6) translateY(3px); }
+.ts-hopper.is-sitting .ts-hopper__pupils { animation: ts-frog-look 1.6s ease-in-out infinite; }
+.ts-hopper.is-sitting svg { animation: ts-frog-blink 2.4s 1s infinite; transform-origin: 50% 30%; }
+@keyframes ts-frog-look { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-2px); } 65% { transform: translateX(2px); } }
+@keyframes ts-frog-blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.88); } }
+.ts-hopper__say {
+  position: absolute; left: 50%; bottom: 100%; margin-bottom: 6px; transform: translateX(-50%) scaleX(var(--flip, 1));
+  background: var(--paper); color: var(--deep); font: 700 12px var(--f-mono); padding: 4px 8px; border-radius: 10px; white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(46, 42, 38, .15); animation: ts-fade-up .2s both;
+}
+@media (prefers-reduced-motion: reduce) { .ts-hopper { display: none; } }
+
+/* ================= Темна тема «Цінника» =================
+   Вмикається тим самим перемикачем, що й на звичайному сайті (Налаштування → Тема, або як у системі).
+   Тепла «вечірня» палітра: графітовий папір, кремовий текст, жаба світліша. Фото товарів лишаються
+   на світлому папері — так вони виглядають природно. Жовті цінники — теж «фізичні»: темний текст на маслі. */
+:root[data-ui=tsinnyk][data-theme=dark] {
+  --bg: #181915;
+  --surface: #21221D;
+  --surface-2: #2A2B25;
+  --media: #ECE8DF;
+  --ink: #EDE7DA;
+  --ink-2: #BDB6A6;
+  --muted: #8B8678;
+  --line: #36372F;
+  --accent: #3E9A63;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #1F3527;
+  --sale: #EE8A72;
+  --sale-soft: #3B2520;
+  --good: #6CC48D;
+  --good-soft: #1F3527;
+  --warn: #E7AE5C;
+  --warn-soft: #362A15;
+  --chart-line: #6CC48D;
+  --grid: #2C2D27;
+  --frog: #6CC48D;
+  --frog-2: #A6D9B4;
+  --frog-line: #36372F;
+  --deep: #A6D9B4;
+  --paper: #23241F;
+  --photo: #ECE8DF;
+  --tag: #2C2D27;
+  --btn: #2C2D27;
+  --btn-hover: #36382F;
+  --btn-2: #33342D;
+  --dot-on: #57594E;
+  --dot-hover: #6A6C60;
+  --sale-soft-2: #4A2C25;
+  --sale-wash: #2A211D;
+  --wash: #1D1E1A;
+  --pink: #4A2C25;
+  --top-bg: rgba(24, 25, 21, .92);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .25);
+  --shadow-hover: 0 4px 8px rgba(0, 0, 0, .3), 0 16px 36px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+/* Жовті цінники лишаються «паперовими»: усередині — світлі токени. */
+:root[data-ui=tsinnyk][data-theme=dark] :is(.card:has(.price--sale) .card__body, .ts-tag, .product__price:has(.price--sale), .ts-ptag--sale) {
+  --ink: #2E2A26; --ink-2: #55524A; --muted: #7A7568; --line: #D9CFA8; --bg: #F6F2EA;
+  --sale: #C0523A; --good: #2F7D4F; --deep: #1E4D33; --accent: #2F7D4F;
+  color: var(--ink);
+}
+/* Те, що було «темно-зеленим тлом», у темній темі лишається темно-зеленим. */
+@media (max-width: 720px) {
+  :root[data-ui=tsinnyk][data-theme=dark] .tabbar { background: #12301F; border-color: #12301F; }
+  :root[data-ui=tsinnyk][data-theme=dark] .tabbar a[aria-current] { color: #1E4D33; }
+}
+:root[data-ui=tsinnyk][data-theme=dark] .ts-hopper__say { color: #A6D9B4; }
+/* Біле тло самих фото «розчиняємо» в кремовій рамці (multiply), щоб не було білого прямокутника. */
+:root[data-ui=tsinnyk][data-theme=dark] .ts-hero__photo { background: var(--photo); border-radius: 20px; }
+:root[data-ui=tsinnyk][data-theme=dark] .ts-hero__photo img:not(.ts-nophoto) { background: transparent; mix-blend-mode: multiply; }
+/* Маленькі мініатюри — тло на самому <img>, тож просто білий «папірець», щоб фото не мало рамки. */
+:root[data-ui=tsinnyk][data-theme=dark] :is(.ts-fake, .ts-shelf__item, .ts-sug__item) img:not(.ts-nophoto) { background: #F4F1EA; }
+
+/* ================= Вітальне вікно «Цінника» ================= */
+.ts-welcome { background: rgba(30, 28, 24, .55); backdrop-filter: blur(6px); }
+.ts-welcome .welcome__box.ts-welcome__box {
+  width: min(1000px, 100%); max-height: min(760px, calc(100dvh - 32px)); background: var(--bg); color: var(--ink);
+  border-radius: 24px; border: 0; box-shadow: 0 30px 80px rgba(20, 18, 14, .35); animation: ts-welcome-up .35s cubic-bezier(.2, .7, .2, 1) both;
+}
+@keyframes ts-welcome-up { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+.ts-welcome .welcome__close { background: var(--btn); color: var(--ink); border: 0; border-radius: 12px; z-index: 2; }
+.ts-welcome .welcome__close:hover { background: var(--btn-hover); }
+.ts-welcome__grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; padding: 32px 32px 8px !important; align-items: start; }
+.ts-welcome__step { font: 700 11.5px var(--f-mono); letter-spacing: .08em; color: var(--deep); margin: 0 0 10px; }
+
+/* Великий цінник з дірочкою, як на полиці */
+.ts-welcome__tag {
+  position: relative; background: var(--butter); color: #2E2A26; border-radius: 18px; padding: 18px 22px 16px 52px;
+  transform: rotate(-1.5deg); box-shadow: 0 14px 30px rgba(46, 42, 38, .14); margin: 4px 6px 0 0;
+  animation: ts-tag-in .5s .1s cubic-bezier(.2, .7, .2, 1) both;
+}
+.ts-welcome__tag::before {
+  content: ""; position: absolute; left: 20px; top: 24px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--bg); box-shadow: inset 0 0 0 1.5px #2E2A26;
+}
+.ts-welcome__kicker { display: block; font: 700 10.5px var(--f-mono); letter-spacing: .08em; color: #55524A; }
+.ts-welcome__brand { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+.ts-welcome__brand svg { width: 64px; height: 56px; flex: none; }
+.ts-welcome__brand b { font: 400 clamp(44px, 6vw, 64px)/1 var(--f-display); color: #1E4D33; text-transform: uppercase; letter-spacing: .01em; }
+.ts-welcome__row { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; font: 600 12.5px var(--f-mono); color: #2E2A26; text-transform: uppercase; }
+.ts-welcome__row i { flex: none; width: 96px; height: 22px; background: repeating-linear-gradient(90deg, #2E2A26 0 2px, transparent 2px 4px, #2E2A26 4px 7px, transparent 7px 9px, #2E2A26 9px 10px, transparent 10px 13px); }
+.ts-welcome__intro h2 { font: 700 clamp(19px, 2.2vw, 23px)/1.25 "Golos Text", sans-serif; margin: 24px 0 16px; letter-spacing: -.01em; text-wrap: balance; }
+
+/* Протокол можливостей */
+.ts-welcome__proto { background: var(--paper); border-radius: 18px; padding: 16px 18px 6px; box-shadow: var(--shadow); }
+.ts-welcome__proto ol { list-style: none; margin: 0; padding: 0; }
+.ts-welcome__proto li { display: flex; gap: 14px; align-items: baseline; padding: 10px 0; border-top: 1.5px dotted var(--line); }
+.ts-welcome__proto li:first-child { border-top: 0; padding-top: 2px; }
+.ts-welcome__proto i { flex: none; font: 700 12px var(--f-mono); font-style: normal; color: var(--accent); }
+.ts-welcome__proto span { display: grid; gap: 1px; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
+.ts-welcome__proto b { font-size: 15px; color: var(--ink); font-weight: 600; }
+
+.ts-welcome__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
+.ts-welcome__stats div { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; }
+.ts-welcome__stats dt { font: 600 10.5px var(--f-mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.ts-welcome__stats dd { margin: 2px 0 0; font: 400 22px/1.1 var(--f-display); color: var(--ink); }
+
+/* Вибір міста й магазину */
+.ts-welcome__place { background: var(--paper); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); position: sticky; top: 0; margin-top: 30px; }
+.ts-welcome .place__search { background: var(--btn-2); border: 0; border-radius: 14px; }
+.ts-welcome .place__search:focus-within { background: var(--paper); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1.5px var(--accent) inset; }
+.ts-welcome .welcome__cities { max-height: 300px; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ts-welcome .welcome__cities { overflow-x: hidden; }
+.ts-welcome .place__city { min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+/* З магазинами — міст показуємо менше, щоб обидва списки вмістились без прокрутки вікна */
+.ts-welcome__place:has(.welcome__stores:not([hidden])) .welcome__cities { max-height: 176px; }
+/* Лише місто (без магазинів) — список міст на всю висоту колонки */
+.ts-welcome__place:has(.welcome__stores[hidden]) .welcome__cities { max-height: 440px; }
+.ts-welcome .place__city { border-radius: 12px; font-size: 14.5px; }
+.ts-welcome .place__city:hover { background: var(--btn); }
+.ts-welcome .place__city[aria-selected=true] { background: var(--accent); color: #fff; }
+.ts-welcome .welcome__stores { margin-top: 18px; }
+.ts-welcome .store-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-x: hidden; gap: 6px; max-height: 196px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.ts-welcome .store-card { border: 0; background: var(--btn-2); border-radius: 14px; padding: 10px; min-width: 0; }
+.ts-welcome .store-card:hover { background: var(--btn); }
+.ts-welcome .store-card[aria-pressed=true] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+.ts-welcome .welcome__foot { border-top: 0; padding: 14px 32px 22px; }
+.ts-welcome .welcome__foot .note { font: 500 12px var(--f-mono); color: var(--muted); }
+.ts-welcome .welcome__go { font: 700 15px "Golos Text", sans-serif; min-width: 180px; height: 52px; border-radius: 16px; gap: 8px; }
+.ts-welcome .welcome__go span { transition: transform .15s; }
+.ts-welcome .welcome__go:hover span { transform: translateX(3px); }
+
+@media (max-width: 760px) {
+  .ts-welcome .welcome__box.ts-welcome__box { max-height: 100dvh; border-radius: 24px 24px 0 0; }
+  .ts-welcome__grid { grid-template-columns: 1fr; gap: 20px; padding: 22px 16px 6px !important; }
+  .ts-welcome__tag { padding: 14px 16px 12px 44px; }
+  .ts-welcome__tag::before { left: 16px; top: 20px; }
+  .ts-welcome__brand svg { width: 48px; height: 42px; }
+  .ts-welcome__place { position: static; padding: 16px; margin-top: 0; }
+  .ts-welcome__place:has(.welcome__stores[hidden]) .welcome__cities { max-height: 220px; }
+  .ts-welcome__grid { padding-top: 54px !important; }
+  /* На телефоні вибір міста — одразу під заголовком, можливості — нижче */
+  .ts-welcome__intro { display: contents; }
+  .ts-welcome__tag { order: 1; } .ts-welcome__intro h2 { order: 2; margin: 4px 0 0; }
+  .ts-welcome__place { order: 3; } .ts-welcome__proto { order: 4; } .ts-welcome__stats { order: 5; margin: 0; }
+  .ts-welcome .welcome__cities { max-height: 220px; }
+  .ts-welcome .store-grid { grid-template-columns: minmax(0, 1fr); }
+  .ts-welcome .welcome__foot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .ts-welcome__box, .ts-welcome__tag { animation: none !important; } }
+:root[data-ui=tsinnyk][data-theme=dark] .ts-welcome { background: rgba(0, 0, 0, .6); }

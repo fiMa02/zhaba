@@ -31,11 +31,16 @@
       if (u !== 'tsinnyk') return;
       var h = document.documentElement;
       h.dataset.ui = u;
-      h.dataset.theme = 'light';
-      window.applyTheme = function () { h.dataset.theme = 'light'; };
-      document.querySelector('meta[name=theme-color]').content = '#2F7D4F';
+      // Тема — та сама, що й на звичайному сайті (світла / темна / як у системі); міняємо лише колір смужки браузера.
+      var base = window.applyTheme;
+      window.applyTheme = function () {
+        base();
+        document.querySelector('meta[name=theme-color]').content = h.dataset.theme === 'dark' ? '#181915' : '#F6F2EA';
+      };
+      applyTheme();
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
       document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">' +
-        '<link rel="stylesheet" href="skin-tsinnyk.css?v=111">');
+        '<link rel="stylesheet" href="skin-tsinnyk.css?v=116">');
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -44,7 +49,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=111">
+  <link rel="stylesheet" href="style.css?v=116">
 </head>
 <body>
   <header class="top">
@@ -115,6 +120,6 @@
   </footer>
 
   <!-- ?v= — та сама версія, що CACHE у sw.js: старий HTML ніколи не отримає новий скрипт (і навпаки) -->
-  <script type="module" src="app.js?v=111"></script>
+  <script type="module" src="app.js?v=116"></script>
 </body>
 </html>

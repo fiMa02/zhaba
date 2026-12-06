@@ -453,6 +453,12 @@ async function ensureChains(chains) {
       expand(p);
       p._q = norm(`${p.name} ${p.brand ?? ''}`);
       p._per = perUnit(p);
+      // Товар уже є (з «Чесних знижок дня» мереж) — оновлюємо той самий об'єкт, без дубля в state.all.
+      const had = state.byId.get(p.id);
+      if (had) {
+        Object.assign(had, p);
+        continue;
+      }
       state.byId.set(p.id, p);
       state.all.push(p);
     }
@@ -483,11 +489,14 @@ async function loadData() {
   // (порівняння на сторінці товару, пошук за штрихкодом) — ensureChains.
   const inCity = (c) => state.chainCities[c]?.some((x) => x.slug === state.city.slug);
   const eager = [...new Set(['silpo', state.chain])].filter((c) => CITY_CHAINS.includes(c) && inCity(c));
-  const [own, extra, meta, chainMeta, ...lists] = await Promise.all([
+  const [own, extra, meta, chainMeta, dealsFile, ...lists] = await Promise.all([
     fetch(`${cityDir()}/products.json`).then((r) => r.json()),
     optional(`${cityDir()}/extra.json`, []),
     fetch(`${cityDir()}/meta.json`).then((r) => r.json()),
     CITY_CHAINS.includes(state.chain) ? optional(`${chainDir(state.chain)}/meta.json`, null) : null,
+    // «Цінник» на сайті з усіма мережами: кілька найприємніших чесних акцій кожної мережі міста (scraper/chain-deals.js) —
+    // для «Чесних знижок дня», не вантажачи каталоги всіх мереж.
+    SKIN && MULTI_CHAIN ? optional(`data/chains/deals/${state.city.slug}.json`, null) : null,
     ...eager.map((c) => chainProducts(c)),
   ]);
   await withCatalog(extra);
@@ -502,7 +511,8 @@ async function loadData() {
   state.loaded = new Set(['atb', ...eager, ...(thrash.length ? ['thrash'] : [])]);
   const collator = new Intl.Collator('uk');
   // state.all — товари всіх мереж міста (сторінки товарів, обране, порівняння); state.products — лише вибраної мережі.
-  state.all = own.concat(extra, ...lists, thrash).sort((a, b) => collator.compare(a.name, b.name));
+  const dealItems = (dealsFile?.items || []).filter((p) => !state.loaded.has(p.chain) && state.chains.includes(p.chain));
+  state.all = own.concat(extra, ...lists, thrash, dealItems).sort((a, b) => collator.compare(a.name, b.name));
   state.byId = new Map();
   state.shards = new Map();
   for (const p of state.all) {
@@ -1577,10 +1587,56 @@ const FROG_SVG = `<svg class="ts-frog" viewBox="0 0 64 56" aria-hidden="true"><c
 if (SKIN) {
   const img = document.querySelector('.logo img');
   if (img) img.outerHTML = FROG_SVG;
+}
+// ---------- Панель розробника (лише для власника сайту) ----------
+// Вмикається один раз адресою з ?dev=1 (запам'ятовується в цьому браузері), вимикається ?dev=0.
+// Відвідувачі її не бачать — але це не захист: хто знає параметр, теж може її ввімкнути.
+const DEV = (() => {
+  const v = new URLSearchParams(location.search).get('dev');
+  if (v === '1') store.set('dev', '1');
+  else if (v === '0') store.set('dev', '');
+  return store.get('dev') === '1';
+})();
+if (DEV) {
+  const css = document.createElement('style');
+  css.textContent = `
+.ts-dev { display: flex; align-items: center; gap: 10px; padding: 5px 16px; background: #1E4D33; color: #B8E3A0;
+  font: 600 11.5px/1.2 "JetBrains Mono", ui-monospace, Consolas, monospace; letter-spacing: .03em; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.ts-dev::-webkit-scrollbar { display: none; }
+.ts-dev__label { color: #F7DC8A; font-weight: 700; letter-spacing: .1em; margin-right: 4px; }
+.ts-dev__versions { display: flex; gap: 4px; }
+.ts-dev__versions a, .ts-dev__btn { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 7px; border: 0;
+  background: rgba(255,255,255,.08); color: #DCEBD3; text-decoration: none; font: inherit; cursor: pointer; transition: background .15s, color .15s; }
+.ts-dev__versions a:hover, .ts-dev__btn:hover { background: rgba(255,255,255,.16); color: #fff; }
+.ts-dev__versions a[aria-current] { background: #F7DC8A; color: #1E4D33; }
+.ts-dev__btn { margin-left: auto; }
+.ts-dev__btn + .ts-dev__btn { margin-left: 0; }`;
+  document.head.append(css);
+  // Верхня смужка — панель розробника: перемикання між версіями сайту й вітальне вікно.
+  // Версії: основний сайт (лише АТБ) і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
+  const root = location.pathname.replace(MULTI_CHAIN ? /test\/.*$/ : /[^/]*$/, '');
+  const versions = [
+    ['АТБ', root, '0'],
+    ['АТБ · Цінник', root, 'tsinnyk'],
+    ['Усі мережі', `${root}test/`, '0'],
+    ['Усі мережі · Цінник', `${root}test/`, 'tsinnyk'],
+  ];
+  const here = (MULTI_CHAIN ? 2 : 0) + (SKIN ? 1 : 0);
   const bar = document.createElement('div');
-  bar.className = 'ts-ticker';
-  bar.innerHTML = `<div class="ts-ticker__run" id="tsRun"><span>ТЕСТОВИЙ ДИЗАЙН «ЦІННИК»</span><span>ЩОБ ЖАБА НЕ ДУШИЛА</span></div>
-    <span class="ts-mode"><span>Тестовий дизайн ·</span> <a href="?ui=0${location.hash}">звичайний вигляд</a></span>`;
+  bar.className = 'ts-dev';
+  bar.innerHTML = `<span class="ts-dev__label">ПАНЕЛЬ</span>
+    <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
+      .map(([label, path, ui], i) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
+      .join('')}</nav>
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button>`;
+  // Перехід між версіями — на ту саму сторінку (#/…).
+  bar.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-ts-ver]');
+    if (a) a.href = a.getAttribute('href').split('#')[0] + location.hash;
+    if (e.target.closest('[data-ts-welcome]')) openWelcome();
+    if (e.target.closest('[data-ts-theme]')) setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    if (e.target.closest('[data-ts-frog]')) tsFrogTrip(true);
+  });
   document.querySelector('.top').prepend(bar);
 }
 // До 10 найбільших чесних знижок: стара ціна не завищена, і знижка від мінімуму за 30 днів — не менша за заявлену.
@@ -1592,8 +1648,57 @@ let tsDeals = null;
 // Звідки беремо товари для головної: на сайті з усіма мережами — з усіх уже завантажених мереж міста.
 const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && state.chains.includes(chainOf(p))) : state.products);
 const tsChainPool = (chains) => state.all.filter((p) => chains.includes(chainOf(p)));
+// «Приємність» товару для вітрини (ті самі правила, що в scraper/chain-deals.js): смачні розділи, знижка ≈20–50%,
+// звичайна ціна покупки. 0 — у вітрину не беремо (алкоголь, хімія, гігієна, товари для дому й тварин…).
+const TS_TASTY = {
+  'Кондитерські вироби': 1, 'Кава, чай': 1, 'Овочі та фрукти': 1, 'Молочні продукти та яйця': 0.9, "Ковбаса і м'ясні делікатеси": 0.85,
+  'Риба і морепродукти': 0.85, 'Чипси, снеки': 0.8, 'Хлібобулочні вироби': 0.8, "М'ясо": 0.75, 'Кулінарія': 0.7, 'Японська кухня': 0.7,
+  'Напої безалкогольні': 0.7, 'Бакалія': 0.6, 'Заморожені продукти': 0.6,
+};
+function tsTasty(p) {
+  const w = TS_TASTY[p.group];
+  if (!w || p.from || !p.oldPrice || !p.img || !p.min30 || !(p.price > 0) || dishonest(p) || isInflated(p.oldPrice, p.regular)) return 0;
+  const h = honestPct(p);
+  const d = h < 10 ? 0.2 : h < 20 ? 0.5 + (h - 10) * 0.035 : h <= 50 ? 1 - Math.abs(h - 35) / 75 : Math.max(0.4, 0.8 - (h - 50) * 0.03);
+  const c = p.price < 15 ? 0.4 : p.price < 40 ? 0.75 : p.price <= 400 ? 1 : p.price <= 900 ? 0.8 : 0.55;
+  return w * d * c;
+}
+// Сайт з усіма мережами: по черзі з різних мереж (спершу мережа з найприємнішою акцією), і в кожному колі —
+// по можливості розділ, якого ще не було, щоб не вийшло десять шоколадок.
+function chainDeals() {
+  const byChain = new Map();
+  for (const p of tsPool()) {
+    const s = tsTasty(p);
+    if (!s) continue;
+    const c = chainOf(p);
+    if (!byChain.has(c)) byChain.set(c, []);
+    byChain.get(c).push([s, p]);
+  }
+  for (const l of byChain.values()) l.sort((a, b) => b[0] - a[0]);
+  const order = [...byChain.keys()].sort((a, b) => byChain.get(b)[0][0] - byChain.get(a)[0][0]);
+  const list = [];
+  const groups = new Map();
+  while (list.length < 10 && order.some((c) => byChain.get(c).length)) {
+    for (const c of order) {
+      if (list.length >= 10) break;
+      const l = byChain.get(c);
+      if (!l.length) continue;
+      const min = Math.min(...l.map(([, p]) => groups.get(p.group) || 0));
+      const i = l.findIndex(([, p]) => (groups.get(p.group) || 0) === min);
+      const [[, p]] = l.splice(i, 1);
+      groups.set(p.group, (groups.get(p.group) || 0) + 1);
+      list.push(p);
+    }
+  }
+  return list;
+}
 function honestDeals() {
-  if (tsDeals?.for === state.all) return tsDeals.list;
+  if (tsDeals?.for === state.all && tsDeals.n === state.all.length) return tsDeals.list;
+  if (MULTI_CHAIN) {
+    const list = chainDeals();
+    tsDeals = { for: state.all, n: state.all.length, list };
+    return list;
+  }
   const all = tsPool()
     .filter((p) => !TS_NO_DEALS.has(p.group) && p.oldPrice && p.img && honestPct(p) != null && !dishonest(p) && !isInflated(p.oldPrice, p.regular) && !p.from)
     .sort((a, b) => discount(b) - discount(a));
@@ -1609,7 +1714,7 @@ function honestDeals() {
     }
   }
   list.sort((a, b) => discount(b) - discount(a));
-  tsDeals = { for: state.all, list };
+  tsDeals = { for: state.all, n: state.all.length, list };
   return list;
 }
 let tsSlide = 0;
@@ -1631,7 +1736,8 @@ function skinChrome() {
   if ($('#tsIssue') && state.meta?.updated) $('#tsIssue').textContent = `ВИПУСК ВІД ${fmtDate(parseDate(state.meta.updated))}`;
   skinTicker(honestDeals());
 }
-function skinHero() {
+// dir — напрям перемикання (1 — уперед, −1 — назад) для анімації появи; без нього — без анімації.
+function skinHero(dir = 0) {
   skinChrome();
   const deals = honestDeals();
   if (!deals.length) return '';
@@ -1641,10 +1747,9 @@ function skinHero() {
   const h = honestPct(p);
   const n = String(tsSlide + 1).padStart(2, '0');
   const total = String(deals.length).padStart(2, '0');
-  return `<section class="ts-hero" id="tsHero">
+  return `<section class="ts-hero${dir ? ` ts-hero--${dir > 0 ? 'next' : 'prev'}` : ''}" id="tsHero" style="--ts-auto:${TS_AUTO}ms">
     <div>
-      <div class="ts-hero__label"><span>01 / ЧЕСНІ ЗНИЖКИ ДНЯ</span>
-        <span class="ts-hero__nav"><button type="button" data-ts="-1" aria-label="Попередній товар">←</button><span class="ts-hero__count">${n} / ${total}</span><button type="button" data-ts="1" aria-label="Наступний товар">→</button></span></div>
+      <div class="ts-hero__label"><span>01 / ЧЕСНІ ЗНИЖКИ ДНЯ</span></div>
       <a class="ts-hero__photo" href="#/p/${p.id}"><img src="${esc(p.img)}" alt="${esc(p.name)}"></a>
       <a class="ts-tag" href="#/p/${p.id}">
         <span class="ts-tag__meta">${esc(CHAINS[chainOf(p)])}${p.unit ? ` · ${esc(p.unit)}` : ''}</span>
@@ -1652,7 +1757,6 @@ function skinHero() {
         <span class="ts-tag__row"><span class="ts-tag__price">${whole}${cents ? `<sup>${cents}</sup>` : ''}</span>
           <span class="ts-tag__old"><s>${fmtPrice(p.oldPrice)}</s><i></i></span></span>
       </a>
-      <div class="ts-dots">${deals.map((_, i) => `<button type="button" data-ts-go="${i}" aria-label="Товар ${i + 1}"${i === tsSlide ? ' aria-current="true"' : ''}></button>`).join('')}</div>
     </div>
     <div class="ts-proto">
       <span class="ts-proto__h">ПРОТОКОЛ ПЕРЕВІРКИ</span>
@@ -1664,22 +1768,170 @@ function skinHero() {
       <p>«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.</p>
       <span class="ts-stamp">ЧЕСНО</span>
     </div>
+    <div class="ts-dots" aria-label="Товар ${n} з ${total}">
+      <button type="button" class="ts-dots__arrow" data-ts="-1" aria-label="Попередній товар"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        ${deals.map((_, i) => `<button type="button" class="ts-dots__dot" data-ts-go="${i}" aria-label="Товар ${i + 1}"${i === tsSlide ? ' aria-current="true"' : ''}></button>`).join('')}
+      <button type="button" class="ts-dots__arrow" data-ts="1" aria-label="Наступний товар"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
   </section>`;
 }
+// Автолистання кожні 5 с; пауза, поки курсор чи фокус на слайдері або вкладка прихована.
+// Після ручного перемикання відлік починається заново.
+// Автолистання кожні 5 с. Відлік — це анімація заповнення поточної риски пагінації (style.css):
+// коли вона доходить до кінця (animationend), показуємо наступний товар. Ручне перемикання починає відлік
+// заново; пауза — лише на прихованій вкладці; «зменшити рух» у системі вимикає автолистання зовсім.
+const TS_AUTO = 5000;
 function bindSkinHero() {
   const el = $('#tsHero');
   if (!el) return;
+  const go = (i, dir) => {
+    const total = honestDeals().length;
+    const to = (i + total) % total;
+    if (to === tsSlide && !dir) return;
+    if (!dir) dir = to > tsSlide ? 1 : -1;
+    tsSlide = to;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = skinHero(dir);
+    const next = tmp.firstElementChild;
+    const focused = el.contains(document.activeElement) ? document.activeElement : null;
+    el.replaceWith(next);
+    bindSkinHero();
+    // Фокус лишаємо на тій самій кнопці (для клавіатури).
+    if (focused) (focused.dataset.ts ? next.querySelector(`[data-ts="${focused.dataset.ts}"]`) : next.querySelector(`[data-ts-go="${tsSlide}"]`))?.focus();
+  };
   el.onclick = (e) => {
     const b = e.target.closest('[data-ts],[data-ts-go]');
     if (!b) return;
-    const total = honestDeals().length;
-    tsSlide = b.dataset.tsGo != null ? +b.dataset.tsGo : (tsSlide + +b.dataset.ts + total) % total;
-    const tmp = document.createElement('div');
-    tmp.innerHTML = skinHero();
-    el.replaceWith(tmp.firstElementChild);
-    bindSkinHero();
+    if (b.dataset.tsGo != null) go(+b.dataset.tsGo);
+    else go(tsSlide + +b.dataset.ts, +b.dataset.ts);
   };
+  el.addEventListener('animationend', (e) => {
+    if (e.animationName === 'ts-progress' && el.isConnected) go(tsSlide + 1, 1);
+  });
+  // Автолистання не зупиняється ні від наведення, ні після ручного перемикання — лише коли вкладка прихована.
+  const sync = () => el.classList.toggle('is-paused', document.hidden);
+  tsSync = sync;
+  sync();
 }
+let tsSync = () => {};
+document.addEventListener('visibilitychange', () => tsSync());
+
+// ---------- «Цінник»: жаба-мандрівниця ----------
+// Час від часу маленька жаба вистрибує з краю екрана, стрибає по кількох видимих блоках (картках, протоколі,
+// полиці) і зникає за іншим краєм. Натиснеш на неї — квакне й утече. Не з'являється, коли вкладка прихована,
+// коли людина саме щось вводить і коли в системі ввімкнено «зменшити рух».
+const TS_FROG_SVG = `<svg viewBox="0 0 64 60" aria-hidden="true">
+  <g class="ts-hopper__legs" fill="#2F7D4F"><ellipse cx="12" cy="54" rx="9" ry="4.5"/><ellipse cx="52" cy="54" rx="9" ry="4.5"/></g>
+  <circle cx="18" cy="16" r="12" fill="#2F7D4F"/><circle cx="46" cy="16" r="12" fill="#2F7D4F"/>
+  <path d="M4 34c0-11 12-18 28-18s28 7 28 18-12 18-28 18S4 45 4 34Z" fill="#2F7D4F"/>
+  <circle cx="18" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="46" cy="16" r="6.5" fill="#F6F2EA"/>
+  <g class="ts-hopper__pupils" fill="#2E2A26"><circle cx="19.5" cy="17" r="3"/><circle cx="47.5" cy="17" r="3"/></g>
+  <circle cx="12" cy="36" r="3.5" fill="#F7DC8A"/><circle cx="52" cy="36" r="3.5" fill="#F7DC8A"/>
+  <path d="M18 36c4.5 5 9 7 14 7s9.5-2 14-7" fill="none" stroke="#1E4D33" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+const TS_FROG_TARGETS = '.ts-proto, .ts-hero__photo, .ts-fake, .ts-shelf__item, .ts-receipt, #grid .card, .ts-where__tag, .ts-similar .card, .product .ts-pleft, .panel';
+const TS_FROG_SIZE = 44;
+let tsFrogBusy = false;
+const tsSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function tsFrogTargets() {
+  const vw = innerWidth;
+  const vh = innerHeight;
+  const top = (document.querySelector('.top')?.getBoundingClientRect().bottom || 0) + 10;
+  return [...document.querySelectorAll(TS_FROG_TARGETS)]
+    .map((el) => ({ el, r: el.getBoundingClientRect() }))
+    .filter(({ r }) => r.width > 90 && r.top > top + TS_FROG_SIZE && r.top < vh - 40 && r.left >= 0 && r.right <= vw);
+}
+async function tsFrogTrip(force = false) {
+  if (tsFrogBusy || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.documentElement.classList.contains('is-welcome')) return; // поверх вітального вікна не стрибає
+  if (!force && document.activeElement?.matches('input, textarea, select')) return;
+  const all = tsFrogTargets();
+  if (!all.length) return;
+  tsFrogBusy = true;
+  // Кілька блоків зліва направо (або навпаки) — щоб маршрут був схожий на подорож, а не на метання.
+  const n = Math.min(all.length, 2 + Math.floor(Math.random() * 3));
+  let stops = all.sort(() => Math.random() - 0.5).slice(0, n).sort((a, b) => a.r.left - b.r.left);
+  const ltr = Math.random() < 0.5;
+  if (!ltr) stops.reverse();
+  // Точки в координатах документа: жаба сидить на верхньому краї блоку.
+  const pt = ({ r }) => ({
+    x: r.left + scrollX + 16 + Math.random() * Math.max(0, r.width - TS_FROG_SIZE - 32),
+    y: r.top + scrollY - TS_FROG_SIZE + 6,
+  });
+  const points = stops.map(pt);
+  const first = points[0];
+  const last = points.at(-1);
+  const startX = ltr ? scrollX - TS_FROG_SIZE - 10 : scrollX + innerWidth + 10;
+  const endX = ltr ? scrollX + innerWidth + 10 : scrollX - TS_FROG_SIZE - 10;
+  const route = [{ x: startX, y: first.y + 60 }, ...points, { x: endX, y: last.y + 60 }];
+
+  const frog = document.createElement('button');
+  frog.type = 'button';
+  frog.className = 'ts-hopper';
+  frog.setAttribute('aria-label', 'Жаба');
+  frog.innerHTML = TS_FROG_SVG;
+  frog.style.transform = `translate(${route[0].x}px, ${route[0].y}px)`;
+  document.body.append(frog);
+  let flee = false;
+  frog.onclick = () => {
+    if (flee) return;
+    flee = true;
+    frog.insertAdjacentHTML('beforeend', '<span class="ts-hopper__say">Ква!</span>');
+  };
+  let cur = route[0];
+  for (let i = 1; i < route.length; i++) {
+    const to = flee ? { x: endX, y: cur.y - 40 } : route[i];
+    const dist = Math.hypot(to.x - cur.x, to.y - cur.y);
+    const h = Math.min(160, 50 + dist * 0.25); // що далі стрибок — то вища дуга
+    const dur = Math.min(900, 380 + dist * 0.5) * (flee ? 0.6 : 1);
+    const flip = to.x < cur.x ? -1 : 1;
+    frog.style.setProperty('--flip', flip); // напис «Ква!» не віддзеркалюємо разом із жабою
+    const frames = [];
+    for (let k = 0; k <= 16; k++) {
+      const t = k / 16;
+      const x = cur.x + (to.x - cur.x) * t;
+      const y = cur.y + (to.y - cur.y) * t - h * Math.sin(Math.PI * t);
+      const stretch = k === 0 || k === 16 ? 1 : 1.12;
+      frames.push({ transform: `translate(${x}px, ${y}px) scale(${flip / stretch}, ${stretch})` });
+    }
+    frog.classList.add('is-jumping');
+    await frog.animate(frames, { duration: dur, easing: 'linear', fill: 'forwards' }).finished.catch(() => {});
+    frog.classList.remove('is-jumping');
+    cur = to;
+    if (flee || i === route.length - 1) break;
+    // Приземлення: присіла, покліпала, роззирнулась.
+    await frog.animate(
+      [
+        { transform: `translate(${to.x}px, ${to.y}px) scale(${flip * 1.12}, .82)` },
+        { transform: `translate(${to.x}px, ${to.y}px) scale(${flip}, 1)` },
+      ],
+      { duration: 220, easing: 'ease-out', fill: 'forwards' },
+    ).finished.catch(() => {});
+    frog.classList.add('is-sitting');
+    await tsSleep(700 + Math.random() * 1300);
+    frog.classList.remove('is-sitting');
+    if (flee) {
+      i = route.length - 2; // далі — одразу геть з екрана
+    }
+  }
+  if (flee && cur.x !== endX) {
+    const to = { x: endX, y: cur.y - 60 };
+    await frog.animate(
+      [{ transform: `translate(${cur.x}px, ${cur.y}px)` }, { transform: `translate(${to.x}px, ${to.y}px)` }],
+      { duration: 500, easing: 'ease-in', fill: 'forwards' },
+    ).finished.catch(() => {});
+  }
+  frog.remove();
+  tsFrogBusy = false;
+}
+function tsFrogSchedule(first = false) {
+  const wait = first ? 10000 + Math.random() * 8000 : 30000 + Math.random() * 40000;
+  setTimeout(async () => {
+    await tsFrogTrip();
+    tsFrogSchedule();
+  }, wait);
+}
+if (SKIN) tsFrogSchedule(true);
 
 // ---------- «Цінник»: спільне ----------
 const tsPrice = (v) => {
@@ -2157,7 +2409,29 @@ function initSkinEvents() {
     else if (t.dataset.tsP) tsSetFilters({ [t.dataset.tsP]: t.value.trim() });
   });
 }
+// Заглушка замість фото, яке не завантажилось (або якого немає): бліда жаба й «немає фото».
+const TS_NOPHOTO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#F4F0E6"/>' +
+      '<g transform="translate(52 40) scale(1.5)"><g fill="#DAD3C3"><circle cx="18" cy="16" r="12"/><circle cx="46" cy="16" r="12"/><path d="M4 34c0-11 12-18 28-18s28 7 28 18-12 18-28 18S4 45 4 34Z"/></g>' +
+      '<g fill="#F4F0E6"><circle cx="18" cy="16" r="5.5"/><circle cx="46" cy="16" r="5.5"/></g>' +
+      '<path d="M18 36c4.5 5 9 7 14 7s9.5-2 14-7" fill="none" stroke="#F4F0E6" stroke-width="3" stroke-linecap="round"/></g>' +
+      '<text x="100" y="158" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="17" font-weight="700" letter-spacing="1" fill="#9A968A">НЕМАЄ ФОТО</text></svg>',
+  );
 if (SKIN) {
+  // Подія error не спливає — ловимо на етапі перехоплення, для всіх картинок сторінки.
+  document.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.tsNophoto) return;
+      img.dataset.tsNophoto = '1';
+      img.classList.add('ts-nophoto');
+      img.src = TS_NOPHOTO;
+    },
+    true,
+  );
   initSkinSuggest();
   initSkinEvents();
   const issue = document.createElement('span');
@@ -2650,7 +2924,8 @@ function renderHome() {
       : '';
   // Мапа рівня цін — для мереж з повним каталогом; у «Траш!» лише акції, тож мапи немає.
   // На телефоні мапа — на окремій сторінці «Статистика» (нижня панель).
-  const map = state.chain === 'thrash' || PHONE_NAV.matches ? '' : '<section class="panel home-map" id="homeMap"><div class="sk" style="height:320px;border-radius:12px"></div></section>';
+  // У «Цінику» мапи на головній немає — вона лишається на сторінці «Статистика».
+  const map = SKIN || state.chain === 'thrash' || PHONE_NAV.matches ? '' : '<section class="panel home-map" id="homeMap"><div class="sk" style="height:320px;border-radius:12px"></div></section>';
   if (!tabs.length) {
     app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}
       ${offers || `<div class="empty"><b>😌</b>${d ? 'Сьогодні ціни не змінилися' : 'Змін поки немає'}<br><span class="note">Знайдіть товар через пошук угорі</span></div>${all}`}`;
@@ -4132,13 +4407,60 @@ const WELCOME_FEATURES = [
   ['<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'Порівняння', MULTI_CHAIN ? 'Той самий товар в інших мережах і містах — де дешевше.' : 'Ціна того самого товару в інших містах — де дешевше.'],
   ['<path d="M12 20.5s-7.6-4.7-9.4-9.6C1.4 7.6 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.1 4.4 6.4-1.8 4.9-9.4 9.6-9.4 9.6Z"/>', 'Обране й список покупок', 'Збережіть товари — побачите, коли вони подешевшають.'],
 ];
+// «Цінник»: вітальне вікно — великий жовтий цінник «Жаби», протокол можливостей і вибір міста праворуч.
+// Класи-гачки (welcome__cities, welcome__stores, welcome__go, welcome__close) ті самі — логіку openWelcome не чіпаємо.
+const TS_WELCOME_FEATURES = [
+  ['Історія кожної ціни', 'графік, мінімум і максимум, усі подорожчання'],
+  ['Перевірка акцій', '«стара» ціна проти реальної ціни до акції'],
+  [MULTI_CHAIN ? 'Де дешевше' : 'Інші міста', MULTI_CHAIN ? 'той самий товар в інших мережах і містах' : 'ціна того самого товару в інших містах'],
+  ['Обране й кошик', 'побачите, коли збережене подешевшає'],
+];
+function skinWelcome() {
+  const n = (x) => x.toLocaleString('uk');
+  const goods = state.products.length;
+  const chains = state.chains?.length || 1;
+  const date = state.meta?.updated ? fmtDate(parseDate(state.meta.updated)) : '';
+  return `<div class="welcome__box ts-welcome__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+      <button type="button" class="welcome__close" aria-label="Закрити"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="welcome__scroll ts-welcome__grid">
+        <section class="ts-welcome__intro">
+          <div class="ts-welcome__tag">
+            <span class="ts-welcome__kicker">ТРЕКЕР ЦІН${date ? ` · ВИПУСК ВІД ${date}` : ''}</span>
+            <div class="ts-welcome__brand">${FROG_SVG}<b>Жаба</b></div>
+            <div class="ts-welcome__row"><span>щоб жаба не душила</span><i aria-hidden="true"></i></div>
+          </div>
+          <h2 id="welcomeTitle">Стежимо за цінами${MULTI_CHAIN ? ' в усіх мережах' : ' в АТБ'} і перевіряємо, чи чесні акції</h2>
+          <div class="ts-welcome__proto">
+            <div class="ts-welcome__step">ЩО ВМІЄ ЖАБА</div>
+            <ol>${TS_WELCOME_FEATURES.map(([t, d], i) => `<li><i>${String(i + 1).padStart(2, '0')}</i><span><b>${t}</b>${d}</span></li>`).join('')}</ol>
+          </div>
+          <dl class="ts-welcome__stats">
+            <div><dt>товарів у ${esc(CHAINS[state.chain] || 'АТБ')}</dt><dd>${n(goods)}</dd></div>
+            <div><dt>${MULTI_CHAIN ? 'мереж у місті' : 'міст'}</dt><dd>${MULTI_CHAIN ? chains : n(state.cities.length)}</dd></div>
+            <div><dt>оновлення</dt><dd>щодня</dd></div>
+          </dl>
+        </section>
+        <section class="ts-welcome__place welcome__place">
+          <div class="ts-welcome__step">01 / ВАШЕ МІСТО</div>
+          <label class="place__search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" placeholder="Знайти місто" autocomplete="off" aria-label="Знайти місто"></label>
+          <div class="place__cities welcome__cities" role="listbox" aria-label="Місто"></div>
+          <div class="welcome__stores"${MULTI_CHAIN ? '' : ' hidden'}></div>
+        </section>
+      </div>
+      <div class="welcome__foot">
+        <span class="note">${MULTI_CHAIN ? 'Місто й магазин' : 'Місто'} можна змінити в налаштуваннях.</span>
+        <button type="button" class="btn btn--primary welcome__go">Почати <span aria-hidden="true">→</span></button>
+      </div>
+    </div>`;
+}
 function openWelcome() {
   document.querySelector('.welcome')?.remove();
   let slug = state.city.slug;
   let chain = state.chain;
   const el = document.createElement('div');
-  el.className = 'welcome';
-  el.innerHTML = `<div class="welcome__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  el.className = SKIN ? 'welcome ts-welcome' : 'welcome';
+  el.innerHTML = SKIN ? skinWelcome() : `<div class="welcome__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
       <button type="button" class="welcome__close" aria-label="Закрити"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="welcome__scroll">
       <div class="welcome__hero">
@@ -4169,7 +4491,7 @@ function openWelcome() {
   const paintStores = () => {
     if (!MULTI_CHAIN) return;
     if (!chainsIn(slug).includes(chain)) chain = 'atb';
-    stores.innerHTML = `<h3>Ваш основний магазин</h3><div class="store-grid" role="group" aria-label="Магазин">${storeCards(slug, chain)}</div>`;
+    stores.innerHTML = `${SKIN ? '<div class="ts-welcome__step">02 / ОСНОВНИЙ МАГАЗИН</div>' : '<h3>Ваш основний магазин</h3>'}<div class="store-grid" role="group" aria-label="Магазин">${storeCards(slug, chain)}</div>`;
   };
   const paint = (center) => {
     const words = norm(q.value).split(/\s+/).filter(Boolean);
@@ -4220,17 +4542,7 @@ function openWelcome() {
   paintStores();
   el.querySelector('.welcome__go').focus({ preventScroll: true });
 }
-if (LOCAL) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'fav-link';
-  b.id = 'welcomeBtn';
-  b.title = 'Початковий екран (лише на локальній копії)';
-  b.setAttribute('aria-label', 'Початковий екран');
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>';
-  b.onclick = () => state.city && openWelcome();
-  $('#settingsLink').before(b);
-}
+// Вітальне вікно відкривається з панелі розробника (?dev=1) — кнопки в шапці немає.
 
 app.innerHTML = skeleton();
 loadCities()
