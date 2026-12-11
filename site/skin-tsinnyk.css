@@ -372,6 +372,9 @@
 .ts-proto { margin: 14px 0; padding-bottom: 76px; }
 .ts-proto--bad { border-color: var(--sale); }
 .ts-proto--bad .ts-stamp { color: var(--sale); border-color: var(--sale); }
+.ts-proto--mild { border-color: var(--warn); }
+.ts-proto--mild .ts-stamp { color: var(--warn); border-color: var(--warn); }
+.ts-mild { color: var(--warn); }
 .ts-proto p b { color: var(--ink); }
 .ts-bad { color: var(--sale); }
 .ts-good { color: var(--accent); }

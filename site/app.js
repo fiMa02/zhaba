@@ -35,6 +35,20 @@ const lowDays = (p) => (p.lowFrom ? Math.round((parseDate(state.meta.updated) - 
 // Чесна знижка — відносно найнижчої ціни за 30 днів до акції (min30), а не «ціни до знижки».
 const honestPct = (p) => (p.oldPrice && p.min30 ? pct(p.price, p.min30) : null);
 const dishonest = (p) => honestPct(p) != null && honestPct(p) < Math.round(discount(p) * 100) - 2;
+// Вердикт акції: 'ok' — знижка чесна (розбіжність до 2 п.п.); 'mild' — прикрашена: заявлена знижка більша,
+// але реальна все одно не менша за 3/4 заявленої (−53% на цінику, −44% насправді); 'bad' — завищена.
+// Реальна — від мінімуму за 30 днів, а якщо «ціну до знижки» завищено — ще й від звичайної ціни перед акцією.
+const MILD_SHARE = 0.75;
+function saleVerdict(p) {
+  if (!p.oldPrice) return null;
+  const inflated = isInflated(p.oldPrice, p.regular);
+  let real = honestPct(p);
+  if (inflated) real = real == null ? pct(p.price, p.regular) : Math.min(real, pct(p.price, p.regular));
+  if (real == null) return null;
+  const claimed = Math.round(discount(p) * 100);
+  if (!inflated && real >= claimed - 2) return 'ok';
+  return real > 0 && real >= claimed * MILD_SHARE ? 'mild' : 'bad';
+}
 const dayMonth = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
 // Позначка на картці, коли знижка менша за заявлену: мінімум був на попередній акції — «повторна акція»,
 // звичайною ціною — реальна знижка, а якщо ціна не нижча за мінімум — так і кажемо.
@@ -141,6 +155,53 @@ const store = {
     } catch {}
   },
 };
+// ---------- Анонімна статистика (GoatCounter) ----------
+// Без cookies і без скрипта стороннього сервісу: кожна подія — один GET на STATS_URL (як це робить count.js GoatCounter).
+// GoatCounter не зберігає IP; унікальних відвідувачів рахує за хешем, який щодня змінюється.
+// Що саме збираємо — описано на сторінці #/privacy; змінюючи набір подій, оновіть і її.
+// Порожній STATS_URL — нічого не надсилається. На localhost події лише пишуться в консоль ([stats]).
+const STATS_URL = ''; // напр. 'https://zhaba.goatcounter.com/count' — адреса з акаунта GoatCounter
+const STATS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const statsOff = () => store.get('noStats') === '1' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || location.pathname.includes('/test/');
+function track(path, title = '', event = true) {
+  if (statsOff()) return;
+  path = path.slice(0, 120);
+  if (STATS_LOCAL) return console.debug('[stats]', event ? 'подія' : 'перегляд', path, title);
+  if (!STATS_URL) return;
+  const ref = event ? '' : document.referrer.startsWith(location.origin) ? '' : document.referrer;
+  const qs = new URLSearchParams({ p: path, t: title.slice(0, 120), e: event, r: ref, s: screen.width, rnd: Math.random().toString(36).slice(2) });
+  new Image().src = `${STATS_URL}?${qs}`;
+}
+// Раз за сесію (вкладку): місто, мережа, чи відкрито як застосунок.
+function trackOnce(key, path, title) {
+  try {
+    if (sessionStorage.getItem(`st:${key}`) === path) return;
+    sessionStorage.setItem(`st:${key}`, path);
+  } catch {}
+  track(path, title);
+}
+// Пошук — лише коли людина перестала друкувати (2 с), і без повторів того самого запиту.
+// Схоже на телефон чи email — не надсилаємо (раптом хтось вставив у пошук не те).
+const gtinOk = (c) =>
+  [8, 12, 13, 14].includes(c.length) &&
+  [...c.slice(0, -1)].reverse().reduce((sum, d, i) => sum + d * (i % 2 ? 1 : 3), 0) % 10 === (10 - +c.at(-1)) % 10;
+let searchTimer;
+let searchSent = '';
+function trackSearch(q, n) {
+  clearTimeout(searchTimer);
+  q = q.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
+  if (!q || q === searchSent) return;
+  const code = /^\d{8,14}$/.test(q);
+  // Номер телефону теж лише з цифр — штрихкод надсилаємо, тільки якщо зійшлася контрольна цифра GTIN (8/12/13/14 знаків).
+  if (code && !gtinOk(q)) return;
+  if (!code && (/@/.test(q) || /\+?\d[\d\s()-]{7,}\d/.test(q))) return;
+  searchTimer = setTimeout(() => {
+    searchSent = q;
+    const kind = code ? 'barcode' : 'search';
+    track(`${kind}${n ? '' : '-miss'}/${q}`, n ? `знайдено: ${n}` : 'нічого не знайдено');
+  }, 2000);
+}
+
 const cityDir = () => `data/cities/${state.city.slug}`;
 
 // ---------- ТЕСТ: кілька мереж ----------
@@ -253,6 +314,7 @@ async function setPlace(slug, chain = state.chain) {
   state.city = chainCities().find((c) => c.slug === slug);
   store.set('chain', chain);
   store.set('city', slug);
+  track(`place/${slug}/${chain}`, `${state.city?.name || slug} · ${CHAINS[chain] || chain}`);
   showPlace();
   const onSettings = location.hash === '#/settings';
   if (onSettings) app.querySelector('.place')?.classList.add('is-loading');
@@ -400,11 +462,26 @@ function renderSettings(keepScroll = false) {
         ${seg('tileVs', { off: ['Не показувати'], on: ['Показувати'] }, showTileVs() ? 'on' : 'off')}
       </div>
     </section>
-    <p class="note settings-note">Налаштування зберігаються лише в цьому браузері.</p>`;
+    <section class="panel settings settings--stats">
+      <div class="panel__head"><h2>Статистика</h2></div>
+      <div class="settings-row">
+        <div><b>Анонімна статистика</b><span class="note">Що шукають і чого не знаходять, які міста й функції потрібні — без cookies і персональних даних. <a href="#/privacy">Докладніше</a></span></div>
+        ${seg('stats', { on: ['Надсилати'], off: ['Не надсилати'] }, store.get('noStats') === '1' ? 'off' : 'on')}
+      </div>
+    </section>
+    <p class="note settings-note">Налаштування зберігаються лише в цьому браузері. <a href="#/privacy">Конфіденційність</a></p>`;
   initPlace();
+  app.querySelector('.settings--stats').onclick = (e) => {
+    const b = e.target.closest('[data-set]');
+    if (!b) return;
+    if (b.dataset.v === 'off') track('feature/stats-off'); // останнє, що надсилаємо
+    store.set('noStats', b.dataset.v === 'off' ? '1' : '');
+    for (const x of app.querySelectorAll('[data-set="stats"]')) x.setAttribute('aria-pressed', x === b);
+  };
   app.querySelector('.settings--view').onclick = (e) => {
     const b = e.target.closest('[data-set]');
     if (!b) return;
+    track(`setting/${b.dataset.set}/${b.dataset.v}`);
     if (b.dataset.set === 'theme') setTheme(b.dataset.v);
     if (b.dataset.set === 'tileVs') {
       store.set('tileVs', b.dataset.v === 'on' ? '1' : '0');
@@ -415,6 +492,87 @@ function renderSettings(keepScroll = false) {
       applyPerSetting();
     }
     for (const x of app.querySelectorAll(`[data-set="${b.dataset.set}"]`)) x.setAttribute('aria-pressed', x === b);
+  };
+}
+
+// ---------- Конфіденційність ----------
+// Чесний опис того, що сайт зберігає і куди звертається браузер. Оновлювати разом зі змінами в зборі даних
+// (аналітика, нові сторонні сервіси) — і дату PRIVACY_DATE теж.
+const PRIVACY_DATE = '11 грудня 2026';
+function renderPrivacy() {
+  document.querySelector('.top').classList.add('is-product');
+  document.title = 'Конфіденційність — Жаба';
+  scrollTo(0, 0);
+  const li = (items) => `<ul class="privacy__list">${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+  app.innerHTML = `${backLink()}<h1 class="page-title">Конфіденційність</h1>
+    <div class="privacy">
+    <p class="privacy__lead">Коротко: у «Жаби» немає реєстрації, акаунтів і реклами. Ми не збираємо ваших персональних даних і нікому їх не продаємо. Обране, список покупок і налаштування зберігаються лише у вашому браузері. Щоб покращувати сайт, ми рахуємо анонімну статистику: без cookies і без IP-адрес. Її можна вимкнути.</p>
+    <section class="panel">
+      <div class="panel__head"><h2>Що зберігається на вашому пристрої</h2></div>
+      <p>Сайт записує в сховище браузера (localStorage) лише те, що потрібно для роботи:</p>
+      ${li([
+        'вибране місто й мережу;',
+        'обране, бажані ціни й список покупок;',
+        'тему, вигляд і стан фільтрів;',
+        'кілька останніх пошукових запитів (щоб підказувати їх знову).',
+      ])}
+      <p>Ці дані не відправляються на жоден сервер. Їх бачите лише ви, і вони зникнуть, якщо очистити дані сайту в браузері або натиснути кнопку внизу сторінки.</p>
+      <p>Щоб сайт працював без інтернету, браузер зберігає копію сторінки й останніх цін. Якщо ви ввімкнули сповіщення, там лежить і копія обраного: за нею браузер сам перевіряє, чи не подешевшали ваші товари.</p>
+    </section>
+    <section class="panel">
+      <div class="panel__head"><h2>Камера і сповіщення</h2></div>
+      ${li([
+        '<b>Камера</b> вмикається лише тоді, коли ви натискаєте «Сканувати штрихкод». Зображення обробляється прямо на пристрої, нікуди не надсилається і не записується. Якщо браузер не вміє розпізнавати штрихкоди сам (Safari, iPhone), сайт завантажує бібліотеку розпізнавання з cdn.jsdelivr.net.',
+        '<b>Сповіщення</b> надходять лише після вашого дозволу. Перевірка цін іде на вашому пристрої: сайт не знає, хто підписався і що у вас в обраному.',
+        '<b>Геолокацію</b> сайт не запитує: місто ви вибираєте самі.',
+      ])}
+    </section>
+    <section class="panel">
+      <div class="panel__head"><h2>Сторонні сервіси</h2></div>
+      <p>Відкриваючи сайт, браузер звертається до кількох серверів. Кожен із них, як і будь-який сайт, бачить вашу IP-адресу та тип браузера:</p>
+      ${li([
+        '<b>GitHub Pages</b> — хостинг сайту й даних про ціни (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
+        '<b>Google Fonts</b> — шрифти (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">політика Google</a>);',
+        '<b>сайти магазинів</b> — звідти завантажуються фото товарів;',
+        '<b>cdn.jsdelivr.net</b> — лише для сканера штрихкодів на iPhone;',
+        '<b>GoatCounter</b> — анонімна статистика (див. нижче).',
+      ])}
+      <p>Рекламних мереж і cookies для стеження на сайті немає.</p>
+    </section>
+    <section class="panel">
+      <div class="panel__head"><h2>Анонімна статистика</h2></div>
+      <p>Щоб розуміти, що покращувати, сайт надсилає в сервіс <a href="https://www.goatcounter.com/help/privacy" target="_blank" rel="noopener">GoatCounter</a> короткі анонімні записи:</p>
+      ${li([
+        '<b>пошукові запити</b> і скільки товарів знайдено. Особливо цінні запити, за якими нічого не знайшлося: так ми бачимо, яких товарів і назв бракує. Запити, схожі на телефон чи email, не надсилаються;',
+        '<b>місто й мережу</b>, які ви вибрали, щоб знати, які міста оновлювати першими;',
+        '<b>які сторінки, товари й категорії відкривають</b>;',
+        '<b>якими функціями користуються</b>: обране, список покупок, сканер штрихкодів, порівняння, сповіщення, фільтри й налаштування. Сам штрихкод надсилається як пошуковий запит;',
+        'ширину екрана, сайт, з якого ви прийшли, і чи відкрито «Жабу» як застосунок.',
+      ])}
+      <p>Що <b>не</b> надсилається: вміст обраного і списку покупок, бажані ціни, IP-адреса, ім'я чи будь-які контакти. Cookies немає, а GoatCounter не зберігає IP: відвідувачів він розрізняє за кодом, який щодня змінюється, тож одну людину між днями не відстежити. Дані бачить лише власник сайту, вони не продаються і не передаються рекламодавцям.</p>
+      <p>Статистика не надсилається, якщо в браузері ввімкнено «Do Not Track» або Global Privacy Control. Вимкнути її можна і в <a href="#/settings">налаштуваннях</a>: «Анонімна статистика» → «Не надсилати».</p>
+    </section>
+    <section class="panel">
+      <div class="panel__head"><h2>Ваші дані — ваш контроль</h2></div>
+      <p>Можна будь-коли стерти все, що сайт зберіг у цьому браузері: обране, список покупок, налаштування й збережену копію сайту.</p>
+      <button type="button" class="privacy__wipe" id="privacyWipe">Стерти мої дані з цього браузера</button>
+    </section>
+    <p class="note settings-note">Питання й пропозиції — у <a href="https://github.com/fiMa02/pricetrail/issues" target="_blank" rel="noopener">GitHub Issues</a>. Оновлено ${PRIVACY_DATE}.</p>
+    </div>`;
+  $('#privacyWipe').onclick = async () => {
+    if (!confirm('Стерти обране, список покупок і налаштування з цього браузера? Відновити їх не вийде.')) return;
+    track('feature/wipe');
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch {}
+    try {
+      for (const k of await caches.keys()) await caches.delete(k);
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.periodicSync?.unregister('prices');
+    } catch {}
+    location.hash = '#/';
+    location.reload();
   };
 }
 
@@ -646,7 +804,10 @@ function saveFavs() {
 
 function toggleFav(p) {
   if (isFav(p.id)) delete favs[p.id];
-  else favs[p.id] = { name: p.name, img: p.img, unit: p.unit, target: null, seen: { [state.city.slug]: p.price } };
+  else {
+    favs[p.id] = { name: p.name, img: p.img, unit: p.unit, target: null, seen: { [state.city.slug]: p.price } };
+    track('feature/fav-add', p.name);
+  }
   saveFavs();
 }
 
@@ -737,7 +898,7 @@ async function notifyPanel() {
     el.innerHTML = `<button class="btn btn--primary" id="notifyOn">🔔 Увімкнути сповіщення</button>
       <p class="note">Повідомимо, коли товар з обраного подешевшає або ціна опуститься до вказаної вами.</p>`;
     $('#notifyOn').onclick = async () => {
-      await Notification.requestPermission();
+      track(`feature/notify/${await Notification.requestPermission()}`);
       notifyPanel();
     };
     return;
@@ -830,7 +991,10 @@ function saveCart() {
 
 function toggleCart(p) {
   if (inCart(p.id)) delete cart[p.id];
-  else cart[p.id] = { q: qtyStep(p.unit) === 1 ? 1 : 0.5, done: false, name: p.name, img: p.img, unit: p.unit, chain: chainOf(p) };
+  else {
+    cart[p.id] = { q: qtyStep(p.unit) === 1 ? 1 : 0.5, done: false, name: p.name, img: p.img, unit: p.unit, chain: chainOf(p) };
+    track('feature/cart-add', p.name);
+  }
   saveCart();
 }
 
@@ -1263,6 +1427,9 @@ function bindFilters() {
     t = setTimeout(update, 150);
   });
   for (const id of ['#cat', '#sale', '#card', '#inflated', '#local']) $(id).addEventListener('change', update);
+  $('#cat').addEventListener('change', (e) => e.target.value && track(`category/${filters.group || '-'}/${e.target.value}`));
+  for (const id of ['sale', 'card', 'inflated', 'local']) $(`#${id}`).addEventListener('change', (e) => e.target.checked && track(`filter/${id}`));
+  sortEl.addEventListener('change', () => track(`sort/${sortEl.value}`));
   sortEl.addEventListener('change', update);
 }
 
@@ -1335,6 +1502,7 @@ async function decodePhoto(file) {
   }
 }
 async function openScanner() {
+  track('feature/scan');
   const box = document.createElement('div');
   box.className = 'scanner';
   box.innerHTML = `<div class="scanner__box"><div class="scanner__view"><video playsinline muted></video><div class="scanner__frame"></div></div>
@@ -1580,7 +1748,7 @@ const PHONE_NAV = matchMedia('(max-width: 720px)');
 const isHome = () => BETA && (location.hash === '' || location.hash === '#/' || location.hash === '#');
 const HOME_BLOCK = 8;
 
-// ---------- Тестовий дизайн «Цінник» (?ui=tsinnyk; вимкнути — ?ui=0) ----------
+// ---------- Дизайн «Цінник» — основний; старий — лише на localhost (?ui=classic, назад — ?ui=tsinnyk) ----------
 // Прапорець ставить скрипт у index.html; тут — лише логотип, смужка режиму й слайдер чесних знижок на головній.
 const SKIN = document.documentElement.dataset.ui === 'tsinnyk';
 const FROG_SVG = `<svg class="ts-frog" viewBox="0 0 64 56" aria-hidden="true"><circle cx="18" cy="16" r="12" fill="#2F7D4F"/><circle cx="46" cy="16" r="12" fill="#2F7D4F"/><path d="M4 34c0-11 12-18 28-18s28 7 28 18-12 18-28 18S4 45 4 34Z" fill="#2F7D4F"/><circle cx="18" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="46" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="19.5" cy="17" r="3" fill="#2E2A26"/><circle cx="47.5" cy="17" r="3" fill="#2E2A26"/><circle cx="12" cy="36" r="3.5" fill="#F7DC8A"/><circle cx="52" cy="36" r="3.5" fill="#F7DC8A"/><path d="M18 36c4.5 5 9 7 14 7s9.5-2 14-7" fill="none" stroke="#1E4D33" stroke-width="3" stroke-linecap="round"/></svg>`;
@@ -1615,18 +1783,20 @@ if (DEV) {
   // Верхня смужка — панель розробника: перемикання між версіями сайту й вітальне вікно.
   // Версії: основний сайт (лише АТБ) і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
   const root = location.pathname.replace(MULTI_CHAIN ? /test\/.*$/ : /[^/]*$/, '');
+  // Старий дизайн (classic) — резерв, є лише на локальному перегляді.
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const versions = [
-    ['АТБ', root, '0'],
-    ['АТБ · Цінник', root, 'tsinnyk'],
-    ['Усі мережі', `${root}test/`, '0'],
-    ['Усі мережі · Цінник', `${root}test/`, 'tsinnyk'],
-  ];
-  const here = (MULTI_CHAIN ? 2 : 0) + (SKIN ? 1 : 0);
+    ['АТБ', root, 'tsinnyk'],
+    ['АТБ · старий', root, 'classic'],
+    ['Усі мережі', `${root}test/`, 'tsinnyk'],
+    ['Усі мережі · старий', `${root}test/`, 'classic'],
+  ].map((v, i) => [...v, i]).filter((v) => local || v[2] !== 'classic');
+  const here = (MULTI_CHAIN ? 2 : 0) + (SKIN ? 0 : 1);
   const bar = document.createElement('div');
   bar.className = 'ts-dev';
   bar.innerHTML = `<span class="ts-dev__label">ПАНЕЛЬ</span>
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
-      .map(([label, path, ui], i) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
+      .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
     ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
@@ -2193,11 +2363,12 @@ function skinProduct(p) {
   if (p.oldPrice) {
     const box = prod.querySelector('.ok-box, .warn-box');
     const inflated = isInflated(p.oldPrice, p.regular);
-    const bad = inflated || dishonest(p);
+    const verdict = saleVerdict(p) || (inflated || dishonest(p) ? 'bad' : 'ok');
+    const bad = verdict !== 'ok';
     const h = honestPct(p);
     const row = (k, v, cls = '') => (v == null ? '' : `<div class="ts-proto__row"><span>${k}</span><span></span><b class="${cls}">${v}</b></div>`);
     const proto = document.createElement('div');
-    proto.className = `ts-proto${bad ? ' ts-proto--bad' : ''}`;
+    proto.className = `ts-proto${bad ? ` ts-proto--${verdict}` : ''}`;
     proto.innerHTML = `<span class="ts-proto__h">ПРОТОКОЛ ПЕРЕВІРКИ</span>
       ${row('Ціна зараз', fmtPrice(p.price))}
       ${row('На цінику «було»', fmtPrice(p.oldPrice))}
@@ -2205,9 +2376,9 @@ function skinProduct(p) {
       ${row('Мінімум за 30 днів', p.min30 ? fmtPrice(p.min30) : null)}
       ${row('Акція діє до', p.until ? fmtDate(parseDate(p.until), false) : null)}
       ${row('Заявлена знижка', tsPct(p))}
-      ${row('Чесна знижка', h != null ? `−${h}%` : null, bad ? 'ts-bad' : 'ts-good')}
-      ${box ? `<p>${box.querySelector('span')?.innerHTML || ''}</p>` : `<p>${bad ? '«Стара» ціна на цінику вища, ніж товар реально коштував до акції.' : '«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.'}</p>`}
-      <span class="ts-stamp">${bad ? 'ЗАВИЩЕНО' : 'ЧЕСНО'}</span>`;
+      ${row('Чесна знижка', h != null ? `−${h}%` : null, { ok: 'ts-good', mild: 'ts-mild', bad: 'ts-bad' }[verdict])}
+      ${box ? `<p>${box.querySelector('span')?.innerHTML || ''}</p>` : `<p>${{ ok: '«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.', mild: '«Стара» ціна на цінику трохи вища, ніж товар реально коштував до акції, але знижка все одно помітна.', bad: '«Стара» ціна на цінику вища, ніж товар реально коштував до акції.' }[verdict]}</p>`}
+      <span class="ts-stamp">${{ ok: 'ЧЕСНО', mild: 'ПРИКРАШЕНО', bad: 'ЗАВИЩЕНО' }[verdict]}</span>`;
     if (box) box.replaceWith(proto);
     else prod.querySelector('.product > div:last-child')?.append(proto);
   }
@@ -3073,6 +3244,7 @@ function initFilterPanel() {
   $('#group').addEventListener('change', (e) => {
     filters.group = e.target.value;
     filters.cat = '';
+    if (filters.group) track(`category/${filters.group}`);
     fillCategories();
     applyFilters();
   });
@@ -3098,6 +3270,7 @@ function renderList() {
     return;
   }
   const list = filtered();
+  if (q) trackSearch(q, list.length);
   renderGroups();
   if (!list.length) {
     const known = isBarcode(q) && state.barcode?.name;
@@ -3240,13 +3413,15 @@ function honestBox(p) {
   const h = honestPct(p);
   if (h == null || (isInflated(p.oldPrice, p.regular) && p.min30 >= p.regular * 0.995)) return '';
   const ok = !dishonest(p);
+  const mild = !ok && saleVerdict(p) === 'mild';
   const when = p.min30At ? ` (${fmtDate(parseDate(p.min30At))})` : '';
   const what = ok
     ? `Найнижча ціна за 30 днів до акції — <b>${fmtPrice(p.min30)} грн</b>${when}. Знижка чесна: <b>−${h}%</b>.`
     : p.min30Sale
       ? `Повторна акція: ${p.min30At ? fmtDate(parseDate(p.min30At)) : 'нещодавно'} товар уже продавався на акції за <b>${fmtPrice(p.min30)} грн</b>. ${realDiscount(p.price, p.min30)}, а не ${Math.round(discount(p) * 100)}%.`
       : `Найнижча ціна за 30 днів до акції — <b>${fmtPrice(p.min30)} грн</b>${when}. ${realDiscount(p.price, p.min30)}, а не ${Math.round(discount(p) * 100)}%.`;
-  return `<p class="${ok ? 'ok-box' : 'warn-box'}"><b>${ok ? '✓' : p.min30Sale ? '🔁' : '⚠'}</b><span>${what}</span></p>`;
+  const note = mild ? ' Знижку трохи прикрашено, але вона все одно помітна.' : '';
+  return `<p class="${ok ? 'ok-box' : mild ? 'warn-box warn-box--mild' : 'warn-box'}"><b>${ok ? '✓' : p.min30Sale ? '🔁' : mild ? '≈' : '⚠'}</b><span>${what}${note}</span></p>`;
 }
 
 async function renderProduct(id, slug) {
@@ -3725,6 +3900,7 @@ function renderChainVs(el, p) {
     } else if (e.target.closest('.vs-toggle')) open = !open;
     else return;
     store.set('vsOpen', open ? '1' : '0');
+    if (open) track('feature/compare-open');
     show();
   };
 }
@@ -4324,9 +4500,22 @@ let favFromBack = '#/';
 const backLink = (to = backTo) => {
   const p = to.startsWith('#/p/') && state.byId.get(parseInt(to.slice(4), 10));
   const name = p && (p.name.length > 40 ? `${p.name.slice(0, 38).trim()}…` : p.name);
-  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
+  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
   return `<a class="back" href="${esc(to)}">← ${esc(label)}</a>`;
 };
+
+// Перегляд сторінки: шлях без «#» (/p/123, /fav, /all…); товар — з назвою, щоб у звіті було видно, що саме відкривають.
+// Пошук і фільтри в шляху не пишемо — їх рахує trackSearch / події category, filter.
+let lastView = '';
+function trackView(m) {
+  const path = (location.hash.replace(/^#/, '').replace(/^\/today\/\w+/, '/today') || '/').split('?')[0];
+  if (path === lastView) return;
+  lastView = path;
+  const p = m && state.byId.get(Number(m[1]));
+  track(path, p ? p.name : '', false); // заголовок сторінки ще старий — його ставить render() нижче
+  trackOnce('place', `visit/${state.city?.slug}/${state.chain}`, `${state.city?.name} · ${CHAINS[state.chain] || state.chain}`);
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) trackOnce('app', 'visit/app', 'Відкрито як застосунок');
+}
 
 function route(e) {
   const from = e?.oldURL ? pageKey(new URL(e.oldURL).hash) : null;
@@ -4364,6 +4553,7 @@ function route(e) {
   if (onFavs) $('#favLink').setAttribute('aria-current', 'page');
   else $('#favLink').removeAttribute('aria-current');
   const today = location.hash.match(/^#\/today(?:\/(\w+))?/);
+  trackView(m);
   const render = () => {
     // Помилка всередині startViewTransition не дійде до жодного обробника — сторінка лишилася б із заглушками.
     try {
@@ -4371,6 +4561,7 @@ function route(e) {
       else if (isHome()) renderHome();
       else if (onFavs) renderFavs();
       else if (onSettings) renderSettings();
+      else if (location.hash === '#/privacy') renderPrivacy();
       else if (onStats) renderStatsPage();
       else if (onCart) {
         scrollTo(0, 0);

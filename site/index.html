@@ -20,14 +20,18 @@
       applyTheme();
       dark.addEventListener('change', applyTheme);
     })();
-    // Тестовий дизайн «Цінник»: ?ui=tsinnyk вмикає (запам'ятовується), ?ui=0 — повертає звичайний.
+    // Дизайн «Цінник» — основний. Старий (звичайний) лишився резервом і вмикається лише на локальному перегляді
+    // (localhost): ?ui=classic — увімкнути (запам'ятовується), ?ui=tsinnyk — повернути «Цінник».
     (function () {
-      var u = new URLSearchParams(location.search).get('ui');
-      try {
-        if (u === 'tsinnyk') localStorage.setItem('ui', u);
-        else if (u != null) localStorage.removeItem('ui');
-        u = localStorage.getItem('ui');
-      } catch (e) {}
+      var u = 'tsinnyk';
+      if (['localhost', '127.0.0.1', '[::1]'].indexOf(location.hostname) >= 0) {
+        var q = new URLSearchParams(location.search).get('ui');
+        try {
+          if (q === 'classic' || q === '0') localStorage.setItem('ui', 'classic');
+          else if (q != null) localStorage.removeItem('ui');
+          if (localStorage.getItem('ui') === 'classic') u = 'classic';
+        } catch (e) {}
+      }
       if (u !== 'tsinnyk') return;
       var h = document.documentElement;
       h.dataset.ui = u;
@@ -40,7 +44,7 @@
       applyTheme();
       matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
       document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">' +
-        '<link rel="stylesheet" href="skin-tsinnyk.css?v=116">');
+        '<link rel="stylesheet" href="skin-tsinnyk.css?v=120">');
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -49,7 +53,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=116">
+  <link rel="stylesheet" href="style.css?v=120">
 </head>
 <body>
   <header class="top">
@@ -117,9 +121,10 @@
   <footer class="wrap foot">
     <p id="updated"></p>
     <p>Ціни зібрано для одного магазину в кожному місті; в інших магазинах можуть відрізнятися.</p>
+    <p><a href="#/privacy">Конфіденційність</a></p>
   </footer>
 
   <!-- ?v= — та сама версія, що CACHE у sw.js: старий HTML ніколи не отримає новий скрипт (і навпаки) -->
-  <script type="module" src="app.js?v=116"></script>
+  <script type="module" src="app.js?v=120"></script>
 </body>
 </html>
