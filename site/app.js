@@ -3505,7 +3505,6 @@ function renderList() {
     ${list.length > state.shown ? '<button class="more" id="more">Показати ще</button>' : ''}`;
     $('#sortSlot').replaceWith(sortEl);
   }
-  placeAds($('#grid'));
   const more = $('#more');
   if (more) {
     more.onclick = () => {
@@ -3522,48 +3521,6 @@ function renderList() {
       }
     }, { rootMargin: '600px' }).observe(more);
   }
-}
-
-// ---------- Реклама (тестовий банер) ----------
-// Лише на телефоні (сітка ≤ ADS.wideCols колонок) і лише в загальному списку (не в «Обраному», «Що змінилося»
-// і на сторінці товару): банер на всю ширину, заввишки як картка товару.
-// Перший — після ADS.firstRows рядів, далі — кожні ADS.everyRows рядів.
-const ADS = { firstRows: 3, everyRows: 5, wideCols: 2 };
-
-const adTile = () => `<aside class="card ad ad--wide" aria-label="Реклама">
-    <span class="ad__mark">Реклама</span>
-    <div class="ad__media"><span aria-hidden="true">📣</span></div>
-    <div class="card__body">
-      <div class="ad__title">Тут може бути ваша реклама</div>
-      <div class="note">Тестовий рекламний блок Жаби</div>
-      <span class="ad__btn">Дізнатися більше</span>
-    </div>
-  </aside>`;
-
-function placeAds(grid) {
-  if (!grid) return;
-  let cols = 0;
-  // Банер на всю ширину — заввишки як картка товару в сусідньому ряду.
-  const fitWide = () => {
-    const h = grid.querySelector('.card:not(.ad)')?.offsetHeight;
-    for (const el of grid.querySelectorAll('.ad--wide')) el.style.height = h ? `${h}px` : '';
-  };
-  const place = () => {
-    if (!grid.isConnected) return ro.disconnect(); // список перемальовано — ця сітка вже не потрібна
-    const n = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
-    if (n === cols) return fitWide();
-    cols = n;
-    for (const el of grid.querySelectorAll('.ad')) el.remove();
-    const cards = [...grid.children];
-    if (cols > ADS.wideCols) return; // на широких екранах реклами немає
-    for (let i = ADS.firstRows * cols; i < cards.length; i += ADS.everyRows * cols) {
-      cards[i].insertAdjacentHTML('beforebegin', adTile());
-    }
-    fitWide();
-  };
-  const ro = new ResizeObserver(place);
-  place();
-  ro.observe(grid);
 }
 
 // ---------- Сторінка товару ----------
