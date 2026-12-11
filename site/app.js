@@ -160,7 +160,7 @@ const store = {
 // GoatCounter не зберігає IP; унікальних відвідувачів рахує за хешем, який щодня змінюється.
 // Що саме збираємо — описано на сторінці #/privacy; змінюючи набір подій, оновіть і її.
 // Порожній STATS_URL — нічого не надсилається. На localhost події лише пишуться в консоль ([stats]).
-const STATS_URL = ''; // напр. 'https://zhaba.goatcounter.com/count' — адреса з акаунта GoatCounter
+const STATS_URL = 'https://fima02.goatcounter.com/count'; // лічильник GoatCounter (кабінет: https://fima02.goatcounter.com)
 const STATS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const statsOff = () => store.get('noStats') === '1' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || location.pathname.includes('/test/');
 function track(path, title = '', event = true) {
@@ -187,8 +187,14 @@ const gtinOk = (c) =>
   [...c.slice(0, -1)].reverse().reduce((sum, d, i) => sum + d * (i % 2 ? 1 : 3), 0) % 10 === (10 - +c.at(-1)) % 10;
 let searchTimer;
 let searchSent = '';
+// Лише запити, які людина ввела (або відсканувала) в цьому відкритті сторінки, — не той, що лишився в полі після перезавантаження.
+let searchTyped = false;
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'q') searchTyped = true;
+});
 function trackSearch(q, n) {
   clearTimeout(searchTimer);
+  if (!searchTyped) return;
   q = q.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60);
   if (!q || q === searchSent) return;
   const code = /^\d{8,14}$/.test(q);
