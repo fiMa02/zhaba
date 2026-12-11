@@ -37,7 +37,8 @@ jobs:
         run: |
           if [ -d test-src/site ]; then
             mkdir -p site/test
-            cp test-src/site/index.html test-src/site/app.js test-src/site/style.css test-src/site/manifest.webmanifest test-src/site/icon* site/test/
+            # Усі стилі (*.css): style.css і теми, напр. skin-tsinnyk.css («Цінник»), — щоб нова тема не губилась на /test/.
+            cp test-src/site/index.html test-src/site/app.js test-src/site/*.css test-src/site/manifest.webmanifest test-src/site/icon* site/test/
             sed -i -E "s#(['\`])data/#\1../data/#g" site/test/app.js
           fi
       - uses: actions/configure-pages@v6
