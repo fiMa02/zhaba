@@ -768,7 +768,7 @@ img.ts-nophoto { object-fit: cover !important; mix-blend-mode: normal !important
 }
 @keyframes ts-welcome-up { from { opacity: 0; transform: translateY(18px) scale(.98); } }
 /* Не в самому куті: вікно має радіус 24px, тож кнопку відсуваємо, щоб вона не впиралась у заокруглення */
-.ts-welcome .welcome__close { top: 20px; right: 20px; width: 40px; height: 40px; background: var(--btn); color: var(--ink); border: 0; border-radius: 12px; z-index: 2; }
+.ts-welcome .welcome__close { top: 18px; right: 32px; width: 40px; height: 40px; background: var(--btn); color: var(--ink); border: 0; border-radius: 12px; z-index: 2; }
 .ts-welcome .welcome__close:hover { background: var(--btn-hover); }
 .ts-welcome__grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 28px; padding: 32px 32px 8px !important; align-items: start; }
 .ts-welcome__step { font: 700 11.5px var(--f-mono); letter-spacing: .08em; color: var(--deep); margin: 0 0 10px; }
@@ -806,7 +806,8 @@ img.ts-nophoto { object-fit: cover !important; mix-blend-mode: normal !important
 .ts-welcome__stats dd { margin: 2px 0 0; font: 400 22px/1.1 var(--f-display); color: var(--ink); }
 
 /* Вибір міста й магазину */
-.ts-welcome__place { background: var(--paper); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); position: sticky; top: 0; margin-top: 30px; }
+/* margin-top — щоб між карткою й кнопкою «Закрити» над нею був помітний відступ */
+.ts-welcome__place { background: var(--paper); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); position: sticky; top: 0; margin-top: 44px; }
 .ts-welcome .place__search { background: var(--btn-2); border: 0; border-radius: 14px; }
 .ts-welcome .place__search:focus-within { background: var(--paper); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1.5px var(--accent) inset; }
 .ts-welcome .welcome__cities { max-height: 300px; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
