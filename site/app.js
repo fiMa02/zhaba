@@ -2384,8 +2384,9 @@ function skinProduct(p) {
   }
   if (MULTI_CHAIN && !p._view) skinWhere(p, prod);
   // «Поруч на полиці»: схожі товари тієї ж категорії — спершу зі знижкою, далі дешевші за одиницю.
+  // Лише ті, що є у вибраному місті: товари з ціною найближчого міста (from) сюди не беремо.
   if (p.category && !p._view) {
-    const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img);
+    const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img && !x.from);
     const unit = p._per?.unit;
     const sim = [
       ...same.filter((x) => x.oldPrice && !dishonest(x)).sort((a, b) => discount(b) - discount(a)),
