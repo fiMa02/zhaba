@@ -566,7 +566,7 @@ function renderPrivacy() {
       <p>Можна будь-коли стерти все, що сайт зберіг у цьому браузері: обране, список покупок, налаштування й збережену копію сайту.</p>
       <button type="button" class="privacy__wipe" id="privacyWipe">Стерти мої дані з цього браузера</button>
     </section>
-    <p class="note settings-note">Питання й пропозиції — у <a href="https://github.com/fiMa02/pricetrail/issues" target="_blank" rel="noopener">GitHub Issues</a>. Оновлено ${PRIVACY_DATE}.</p>
+    <p class="note settings-note">Питання й пропозиції — у <a href="https://github.com/fiMa02/zhaba/issues" target="_blank" rel="noopener">GitHub Issues</a>. Оновлено ${PRIVACY_DATE}.</p>
     </div>`;
   $('#privacyWipe').onclick = async () => {
     if (!confirm('Стерти обране, список покупок і налаштування з цього браузера? Відновити їх не вийде.')) return;
