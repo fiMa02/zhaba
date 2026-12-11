@@ -650,6 +650,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 
 .foot { color: var(--muted); font-size: 12px; padding-block: 32px 40px; text-align: center; line-height: 1.6; }
 .foot p { margin: 4px 0; }
+.foot a { color: inherit; }
 
 /* Плавні переходи між сторінками */
 @media (prefers-reduced-motion: no-preference) {
@@ -822,6 +823,15 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 .settings-seg button { display: inline-flex; align-items: center; gap: 6px; }
 .settings-seg svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .settings-note { margin-top: 12px; }
+.privacy { max-width: 760px; line-height: 1.6; }
+.privacy__lead { font-size: 16px; margin: 0; }
+.privacy .panel p { margin: 0 0 10px; }
+.privacy .panel p:last-child { margin-bottom: 0; }
+.privacy__list { margin: 0 0 10px; padding-left: 20px; }
+.privacy__list li { margin: 4px 0; }
+.privacy a { color: var(--accent); }
+.privacy__wipe { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: #c0392b; cursor: pointer; }
+.privacy__wipe:hover { border-color: #c0392b; }
 
 /* Порівняння з іншими мережами: вкладки мереж */
 .vs-head .panel__head { flex-wrap: wrap; gap: 8px 16px; }
