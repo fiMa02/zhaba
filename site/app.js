@@ -2156,10 +2156,12 @@ function bindSkinHero() {
     tmp.innerHTML = skinHero(dir);
     const next = tmp.firstElementChild;
     const focused = el.contains(document.activeElement) ? document.activeElement : null;
+    // Висота слайдера не зменшується між товарами (лише росте до найвищого) — сторінка під ним не стрибає.
+    next.style.minHeight = `${Math.max(el.offsetHeight, parseFloat(el.style.minHeight) || 0)}px`;
     el.replaceWith(next);
     bindSkinHero();
     // Фокус лишаємо на тій самій кнопці (для клавіатури).
-    if (focused) (focused.dataset.ts ? next.querySelector(`[data-ts="${focused.dataset.ts}"]`) : next.querySelector(`[data-ts-go="${tsSlide}"]`))?.focus();
+    if (focused) (focused.dataset.ts ? next.querySelector(`[data-ts="${focused.dataset.ts}"]`) : next.querySelector(`[data-ts-go="${tsSlide}"]`))?.focus({ preventScroll: true });
   };
   el.onclick = (e) => {
     const b = e.target.closest('[data-ts],[data-ts-go]');
@@ -2176,6 +2178,15 @@ function bindSkinHero() {
   sync();
 }
 let tsSync = () => {};
+// Після повороту екрана чи зміни ширини вікна висота слайдера інша — запам'ятовану скидаємо.
+// Лише ширина: на телефоні висота вікна міняється, коли ховається адресний рядок.
+let tsW = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth === tsW) return;
+  tsW = innerWidth;
+  const h = $('#tsHero');
+  if (h) h.style.minHeight = '';
+});
 document.addEventListener('visibilitychange', () => tsSync());
 
 // ---------- «Цінник»: жаба-мандрівниця ----------

@@ -64,7 +64,8 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Масштаб на телефоні фіксований: без щипка й подвійного дотику (горизонтальна/вертикальна прокрутка лишається). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: pan-x pan-y; }
 body {
   margin: 0;
   background: var(--bg);
