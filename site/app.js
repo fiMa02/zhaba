@@ -162,7 +162,8 @@ const store = {
 // Порожній STATS_URL — нічого не надсилається. На localhost події лише пишуться в консоль ([stats]).
 const STATS_URL = 'https://fima02.goatcounter.com/count'; // лічильник GoatCounter (кабінет: https://fima02.goatcounter.com)
 const STATS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-const statsOff = () => store.get('noStats') === '1' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || location.pathname.includes('/test/');
+// Власник сайту з увімкненою панеллю розробника (?dev=1) теж не рахується.
+const statsOff = () => store.get('noStats') === '1' || store.get('dev') === '1' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || location.pathname.includes('/test/');
 function track(path, title = '', event = true) {
   if (statsOff()) return;
   path = path.slice(0, 120);
@@ -563,7 +564,7 @@ function renderPrivacy() {
       <p>Можна будь-коли стерти все, що сайт зберіг у цьому браузері: обране, список покупок, налаштування й збережену копію сайту.</p>
       <button type="button" class="privacy__wipe" id="privacyWipe">Стерти мої дані з цього браузера</button>
     </section>
-    <p class="note settings-note">Питання й пропозиції — у <a href="https://github.com/fiMa02/pricetrail/issues" target="_blank" rel="noopener">GitHub Issues</a>. Оновлено ${PRIVACY_DATE}.</p>
+    <p class="note settings-note">Питання й пропозиції — у <a href="https://github.com/fiMa02/zhaba/issues" target="_blank" rel="noopener">GitHub Issues</a>. Оновлено ${PRIVACY_DATE}.</p>
     </div>`;
   $('#privacyWipe').onclick = async () => {
     if (!confirm('Стерти обране, список покупок і налаштування з цього браузера? Відновити їх не вийде.')) return;
@@ -580,6 +581,191 @@ function renderPrivacy() {
     location.hash = '#/';
     location.reload();
   };
+}
+
+// ---------- Статистика сайту для власника (#/dev/stats, лише з панеллю розробника) ----------
+// Дані — з API GoatCounter (той самий лічильник, що й STATS_URL). Ключ API з правом лише «Read statistics»
+// власник вводить на цій сторінці; він зберігається тільки в цьому браузері (localStorage) і в коді сайту його немає.
+// API: не більше 4 запитів на секунду — запити йдуть по черзі.
+const GC_API = STATS_URL.replace(/\/count$/, '/api/v0');
+const GC_KEY = 'gcKey';
+const DEV_STATS = { days: 7, site: 'all' };
+let gcLast = 0;
+async function gcGet(path, params = {}) {
+  const key = store.get(GC_KEY);
+  if (!key) throw Object.assign(new Error('Немає ключа API'), { auth: true });
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) for (const x of [].concat(v)) qs.append(k, x);
+  for (let attempt = 0; ; attempt++) {
+    const wait = gcLast + 300 - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    gcLast = Date.now();
+    const r = await fetch(`${GC_API}${path}?${qs}`, { headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' } });
+    if (r.status === 429 && attempt < 3) {
+      await new Promise((res) => setTimeout(res, 1100));
+      continue;
+    }
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error(r.status === 401 ? 'Ключ API не підходить' : 'У ключа немає права «Read statistics»'), { auth: true });
+    if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+    return r.json();
+  }
+}
+// Межі періоду: GoatCounter хоче час, округлений до години.
+const gcHour = (t) => new Date(Math.floor(t / 3600e3) * 3600e3).toISOString().replace('.000', '');
+// Тестова копія пише з префіксом: перегляди — /test/…, події — test/…
+const gcIsTest = (path) => path.startsWith('/test/') || path === '/test' || path.startsWith('test/');
+const gcStrip = (path) => path.replace(/^\/test(?=\/|$)/, '').replace(/^test\//, '') || '/';
+const PAGE_NAMES = { '/': 'Головна', '/all': 'Усі товари', '/fav': 'Обране', '/list': 'Список покупок', '/settings': 'Налаштування', '/stats': 'Статистика', '/privacy': 'Конфіденційність', '/today': 'Що змінилося' };
+const FEATURE_NAMES = {
+  'feature/fav-add': 'Додали в обране', 'feature/cart-add': 'Додали в список покупок', 'feature/scan': 'Відкрили сканер штрихкодів',
+  'feature/compare-open': 'Відкрили порівняння', 'feature/notify/granted': 'Дозволили сповіщення', 'feature/notify/denied': 'Заборонили сповіщення',
+  'feature/notify/default': 'Закрили запит сповіщень', 'feature/wipe': 'Стерли свої дані', 'feature/stats-off': 'Вимкнули статистику', 'visit/app': 'Відкрили як застосунок',
+  'filter/sale': 'Фільтр «Акції»', 'filter/card': 'Фільтр «З карткою АТБ»', 'filter/inflated': 'Фільтр «Завищені акції»', 'filter/local': 'Фільтр «Тільки у вибраному місті»',
+};
+function renderDevStats() {
+  document.querySelector('.top').classList.add('is-product');
+  document.title = 'Статистика сайту — Жаба';
+  if (!DEV) {
+    app.innerHTML = '<p class="status">Сторінка доступна лише з панеллю розробника.</p>';
+    return;
+  }
+  const seg = (name, options, value) =>
+    `<div class="seg" role="group">${Object.entries(options).map(([k, label]) => `<button type="button" data-ds="${name}" data-v="${k}" aria-pressed="${String(k) === String(value)}">${label}</button>`).join('')}</div>`;
+  app.innerHTML = `${backLink()}<h1 class="page-title">Статистика сайту</h1>
+    <div class="ds-bar">${seg('days', { 1: 'Доба', 7: 'Тиждень', 30: 'Місяць', 90: '3 місяці' }, DEV_STATS.days)}
+      ${seg('site', { all: 'Усі версії', main: 'Основний', test: 'Усі мережі (/test/)' }, DEV_STATS.site)}
+      <a class="ds-ext" href="${GC_API.replace('/api/v0', '')}" target="_blank" rel="noopener">GoatCounter ↗</a></div>
+    <div id="dsBody"><div class="sk" style="height:220px;border-radius:12px;margin-top:16px"></div></div>`;
+  app.querySelector('.ds-bar').onclick = (e) => {
+    const b = e.target.closest('[data-ds]');
+    if (!b) return;
+    DEV_STATS[b.dataset.ds] = b.dataset.ds === 'days' ? +b.dataset.v : b.dataset.v;
+    renderDevStats();
+  };
+  loadDevStats().catch((err) => showDevStatsError(err));
+}
+function showDevStatsError(err) {
+  const body = $('#dsBody');
+  if (!body) return;
+  if (!err.auth) {
+    body.innerHTML = `<p class="status">Не вдалося отримати статистику: ${esc(err.message)}.<br><button type="button" id="dsRetry">Спробувати ще</button></p>`;
+    $('#dsRetry').onclick = renderDevStats;
+    return;
+  }
+  const site = GC_API.replace('/api/v0', '');
+  body.innerHTML = `<section class="panel ds-key">
+      <div class="panel__head"><h2>Ключ API GoatCounter</h2></div>
+      ${store.get(GC_KEY) ? `<p class="warn-box"><b>⚠</b><span>${esc(err.message)}. Введіть інший ключ.</span></p>` : ''}
+      <p>Щоб бачити статистику тут, створіть у <a href="${site}" target="_blank" rel="noopener">GoatCounter</a> ключ: меню з вашим email → <b>API</b> → новий ключ лише з правом <b>Read statistics</b>. Ключ збережеться тільки в цьому браузері, у коді сайту його не буде.</p>
+      <form class="ds-key__form"><input type="password" id="dsKey" placeholder="Ключ API" autocomplete="off" required><button type="submit" class="btn btn--primary">Зберегти</button></form>
+    </section>`;
+  body.querySelector('form').onsubmit = (e) => {
+    e.preventDefault();
+    store.set(GC_KEY, $('#dsKey').value.trim());
+    renderDevStats();
+  };
+}
+async function loadDevStats() {
+  const { days, site } = DEV_STATS;
+  const end = Date.now() + 3600e3;
+  const range = { start: gcHour(end - days * 86400e3), end: gcHour(end) };
+  // Усі шляхи за період (перегляди й події) — сторінками по 100.
+  let hits = [];
+  for (let page = 0; page < 10; page++) {
+    const r = await gcGet('/stats/hits', { ...range, limit: 100, ...(hits.length ? { exclude_paths: hits.map((h) => h.path_id) } : {}) });
+    hits = hits.concat(r.hits || []);
+    if (!r.more) break;
+  }
+  const mine = hits.filter((h) => site === 'all' || (site === 'test') === gcIsTest(h.path));
+  const only = site === 'all' ? {} : { include_paths: mine.map((h) => h.path_id) };
+  const empty = site !== 'all' && !mine.length;
+  const total = empty ? { total: 0, total_events: 0, stats: [] } : await gcGet('/stats/total', { ...range, ...only });
+  const parts = {};
+  for (const k of ['locations', 'toprefs', 'browsers', 'systems', 'sizes']) parts[k] = empty ? [] : (await gcGet(`/stats/${k}`, { ...range, limit: 8, ...only })).stats || [];
+  if (!$('#dsBody') || DEV_STATS.days !== days || DEV_STATS.site !== site) return;
+  drawDevStats(mine, total, parts, days);
+}
+function drawDevStats(hits, total, parts, days) {
+  const body = $('#dsBody');
+  const n = (v) => (v || 0).toLocaleString('uk');
+  const rows = hits.map((h) => ({ ...h, key: gcStrip(h.path) }));
+  const views = rows.filter((h) => !h.event);
+  const ev = rows.filter((h) => h.event);
+  const by = (re) => ev.filter((h) => re.test(h.key));
+  const sum = (list) => list.reduce((s, h) => s + h.count, 0);
+  // Список «назва — смужка — число»; смужка відносно найбільшого в списку.
+  const list = (items, empty = 'Поки нічого') => {
+    if (!items.length) return `<p class="note">${empty}</p>`;
+    const max = Math.max(...items.map((x) => x.count));
+    return `<ol class="ds-list">${items
+      .slice(0, 15)
+      .map((x) => `<li><span class="ds-list__name">${x.label}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="ds-list__bar"><i style="width:${Math.max(2, (x.count / max) * 100)}%"></i></span><b>${n(x.count)}</b></li>`)
+      .join('')}</ol>`;
+  };
+  const sorted = (list) => [...list].sort((a, b) => b.count - a.count);
+  const after = (h, prefix) => esc(h.key.slice(prefix.length));
+  const misses = sorted(by(/^(search|barcode)-miss\//)).map((h) => ({ count: h.count, label: `${h.key.startsWith('barcode') ? '▮ ' : ''}${after(h, h.key.split('/')[0] + '/')}` }));
+  const searches = sorted(by(/^(search|barcode)\//)).map((h) => ({ count: h.count, label: `${h.key.startsWith('barcode') ? '▮ ' : ''}${after(h, h.key.split('/')[0] + '/')}`, sub: h.title }));
+  // Місто й мережа: «visit/<місто>/<мережа>» — раз за сесію (людина відкрила сайт з цим вибором).
+  const places = sorted(by(/^visit\/[^/]+\/[^/]+$/)).map((h) => ({ count: h.count, label: esc(h.title || h.key) }));
+  const features = sorted(ev.filter((h) => FEATURE_NAMES[h.key] || /^(feature|setting|sort)\//.test(h.key)).filter((h) => !/^visit\/[^/]+\/[^/]+$/.test(h.key))).map((h) => ({ count: h.count, label: esc(FEATURE_NAMES[h.key] || h.key) }));
+  const cats = sorted(by(/^category\//)).map((h) => ({ count: h.count, label: esc(h.key.slice(9).split('/').filter((x) => x !== '-').join(' → ')) }));
+  const products = sorted(views.filter((h) => h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: `<a href="#${esc(h.key)}">${esc(h.title || h.key)}</a>` }));
+  const pages = sorted(views.filter((h) => !h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: esc(PAGE_NAMES[h.key] || h.key) }));
+  const stat = (items) => sorted(items.map((x) => ({ count: x.count, label: esc(x.name || '(невідомо)') })));
+  // Відвідувачі по днях — стовпчики (одна серія, тому без легенди); підказка з точним числом при наведенні.
+  const daysList = (total.stats || []).map((d) => ({ day: d.day, v: d.daily || 0 }));
+  const maxV = Math.max(1, ...daysList.map((d) => d.v));
+  const W = 720, H = 160, gap = 2, bw = daysList.length ? (W - gap * (daysList.length - 1)) / daysList.length : W;
+  const fmtDay = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+  const chart = daysList.length
+    ? `<svg class="ds-chart" viewBox="0 0 ${W} ${H + 18}" preserveAspectRatio="none" role="img" aria-label="Відвідувачі по днях">
+        <line x1="0" x2="${W}" y1="${H}" y2="${H}" class="ds-chart__base"/>
+        ${daysList.map((d, i) => { const h = d.v ? Math.max(3, (d.v / maxV) * (H - 8)) : 0; const x = i * (bw + gap); return `<g class="ds-chart__col" data-tip="${fmtDay(d.day)}: ${n(d.v)}"><rect class="ds-chart__hit" x="${x}" y="0" width="${bw + gap}" height="${H}"/>${h ? `<path class="ds-chart__bar" d="M${x},${H} V${H - h + 4} q0,-4 4,-4 h${Math.max(0, bw - 8)} q4,0 4,4 V${H} Z"/>` : ''}</g>`; }).join('')}
+        <text x="0" y="${H + 14}" class="ds-chart__lbl">${fmtDay(daysList[0].day)}</text><text x="${W}" y="${H + 14}" text-anchor="end" class="ds-chart__lbl">${fmtDay(daysList.at(-1).day)}</text>
+      </svg><div class="ds-tip" hidden></div>`
+    : '<p class="note">Даних за цей період немає.</p>';
+  const tile = (v, label) => `<div class="ds-tile"><b>${n(v)}</b><span>${label}</span></div>`;
+  const panel = (title, content, note = '') => `<section class="panel"><div class="panel__head"><h2>${title}</h2>${note ? `<span class="note">${note}</span>` : ''}</div>${content}</section>`;
+  body.innerHTML = `<div class="ds-tiles">${tile(total.total, 'відвідувачів')}${tile(sum(views), 'переглядів сторінок')}${tile(total.total_events, 'подій')}${tile(sum(by(/^(search|barcode)(-miss)?\//)), 'пошуків')}</div>
+    ${panel(days === 1 ? 'Відвідувачі по годинах доби' : 'Відвідувачі по днях', days === 1 ? '<p class="note">За добу — дивіться підсумок угорі.</p>' : chart)}
+    <div class="ds-grid">
+      ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає'), 'чого бракує в каталозі')}
+      ${panel('Популярні запити', list(searches))}
+      ${panel('Товари', list(products))}
+      ${panel('Сторінки', list(pages))}
+      ${panel('Місто й мережа', list(places), 'з чим відкривали сайт')}
+      ${panel('Функції', list(features))}
+      ${panel('Категорії', list(cats))}
+      ${panel('Звідки прийшли', list(stat(parts.toprefs)))}
+      ${panel('Країни', list(stat(parts.locations)))}
+      ${panel('Браузери', list(stat(parts.browsers)))}
+      ${panel('Системи', list(stat(parts.systems)))}
+      ${panel('Екрани', list(stat(parts.sizes)))}
+    </div>
+    <p class="note settings-note">Відвідувачі — унікальні за день, як рахує GoatCounter. Ваші власні візити з увімкненою панеллю розробника не рахуються. <button type="button" class="ds-forget" id="dsForget">Забути ключ API</button></p>`;
+  $('#dsForget').onclick = () => {
+    store.set(GC_KEY, '');
+    renderDevStats();
+  };
+  const svg = body.querySelector('.ds-chart');
+  if (svg) {
+    const tip = body.querySelector('.ds-tip');
+    svg.addEventListener('pointermove', (e) => {
+      const col = e.target.closest('.ds-chart__col');
+      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
+      if (!col) return (tip.hidden = true);
+      col.classList.add('is-on');
+      tip.textContent = col.dataset.tip;
+      tip.hidden = false;
+      const box = svg.parentElement.getBoundingClientRect();
+      tip.style.left = `${Math.min(box.width - 90, Math.max(0, e.clientX - box.left - 40))}px`;
+    });
+    svg.addEventListener('pointerleave', () => {
+      tip.hidden = true;
+      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
+    });
+  }
 }
 
 // Висота шапки — щоб «← назад» прилипав одразу під нею (шапка змінюється: фільтри, перенос рядків).
@@ -1804,7 +1990,7 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
@@ -4507,7 +4693,7 @@ let favFromBack = '#/';
 const backLink = (to = backTo) => {
   const p = to.startsWith('#/p/') && state.byId.get(parseInt(to.slice(4), 10));
   const name = p && (p.name.length > 40 ? `${p.name.slice(0, 38).trim()}…` : p.name);
-  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
+  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
   return `<a class="back" href="${esc(to)}">← ${esc(label)}</a>`;
 };
 
@@ -4569,6 +4755,7 @@ function route(e) {
       else if (onFavs) renderFavs();
       else if (onSettings) renderSettings();
       else if (location.hash === '#/privacy') renderPrivacy();
+      else if (location.hash === '#/dev/stats') renderDevStats();
       else if (onStats) renderStatsPage();
       else if (onCart) {
         scrollTo(0, 0);
