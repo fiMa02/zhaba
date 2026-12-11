@@ -258,6 +258,13 @@
 .ts-shelfwrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
 @media (max-width: 960px) { .ts-shelfwrap { grid-template-columns: minmax(0, 1fr); } }
 .ts-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+/* Телефон: два товари в ряд, як у загальному списку, а не один на всю ширину */
+@media (max-width: 520px) {
+  .ts-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ts-shelf__item { padding: 10px; }
+  .ts-shelf__price { flex-wrap: wrap; column-gap: 6px; }
+  .ts-shelf__price .ts-disp { font-size: 22px; }
+}
 .ts-shelf__item {
   display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--accent-soft); border-radius: 14px;
   text-decoration: none; color: var(--ink); transition: transform .15s;
