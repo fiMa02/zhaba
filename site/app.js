@@ -2313,7 +2313,7 @@ const TS_FROG_SVG = `<svg viewBox="0 0 64 60" aria-hidden="true">
   <circle cx="12" cy="36" r="3.5" fill="#F7DC8A"/><circle cx="52" cy="36" r="3.5" fill="#F7DC8A"/>
   <path d="M18 36c4.5 5 9 7 14 7s9.5-2 14-7" fill="none" stroke="#1E4D33" stroke-width="3" stroke-linecap="round"/>
 </svg>`;
-const TS_FROG_TARGETS = '.ts-proto, .ts-hero__photo, .ts-fake, .ts-shelf__item, .ts-receipt, #grid .card, .ts-where__tag, .ts-similar .card, .product .ts-pleft, .panel';
+const TS_FROG_TARGETS = '.ts-proto, .ts-hero__photo, .ts-fake, .ts-receipt, #grid .card, .ts-where__tag, .ts-similar .card, .product .ts-pleft, .panel';
 const TS_FROG_SIZE = 44;
 let tsFrogBusy = false;
 const tsSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2451,7 +2451,7 @@ function skinPass(p) {
   return true;
 }
 
-// ---------- «Цінник»: головна — «Жаба душить», «Полиця», чек кошика ----------
+// ---------- «Цінник»: головна — «Жаба душить», чек кошика ----------
 function skinHome() {
   const fakes = tsPool()
     .filter((p) => p.img && isInflated(p.oldPrice, p.regular))
@@ -2459,7 +2459,7 @@ function skinHome() {
     .slice(0, 3);
   const nInflated = tsPool().filter((p) => inflation(p) > 0).length;
   const fakesHtml = fakes.length
-    ? `<section class="ts-sec">
+    ? `<section>
       <div class="ts-sec__head"><div><span class="ts-num">02 / ЖАБА ДУШИТЬ</span><h2 class="ts-h2">Знижки, що не знижки</h2></div>
         <a href="#/all" class="ts-more" data-ts-inflated>Усі підозрілі акції · ${nInflated} →</a></div>
       <div class="ts-fakes">${fakes
@@ -2478,39 +2478,9 @@ function skinHome() {
         .join('')}</div>
     </section>`
     : '';
-  // «Полиця»: найбільше подешевшало за останній збір (зниження ціни й нові акції), інакше — найбільші знижки.
-  const d = todayData();
-  let shelf = [];
-  if (d) {
-    for (const [k, , rows] of d.tabs) {
-      if (k !== 'down' && k !== 'sale') continue;
-      for (const r of rows) {
-        const from = k === 'sale' ? r.p.oldPrice || r.c?.from : r.c.from;
-        if (r.p.img && from > r.p.price) shelf.push({ p: r.p, from, drop: 1 - r.p.price / from });
-      }
-    }
-  }
-  if (shelf.length < 6) {
-    shelf = shelf.concat(
-      state.products.filter((p) => p.img && p.oldPrice && !shelf.some((x) => x.p === p)).map((p) => ({ p, from: p.oldPrice, drop: discount(p) })),
-    );
-  }
-  shelf = shelf.sort((a, b) => b.drop - a.drop).filter((x, i, a) => a.findIndex((y) => y.p === x.p) === i).slice(0, 6);
-  return `${fakesHtml}
-    <section class="ts-sec ts-shelfwrap">
-      <div>
-        <div class="ts-sec__head"><div><span class="ts-num">${fakesHtml ? '03' : '02'} / ПОЛИЦЯ</span><h2 class="ts-h2">Найбільше впало</h2></div></div>
-        <div class="ts-shelf">${shelf
-          .map(
-            ({ p, from, drop }) => `<a class="ts-shelf__item" href="#/p/${p.id}">
-              <span class="ts-mono ts-shelf__top"><span>${esc(CHAINS[chainOf(p)])}</span><b>−${Math.round(drop * 100)}%</b></span>
-              <img src="${esc(p.img)}" alt="" loading="lazy">
-              <span class="ts-shelf__name">${esc(p.name)}</span>
-              <span class="ts-shelf__price"><span class="ts-disp">${tsPrice(p.price)}</span><s class="ts-mono">${fmtPrice(from)}</s></span>
-            </a>`,
-          )
-          .join('')}</div>
-      </div>
+  // Праворуч від «Жаба душить» — чек кошика (на телефоні — під ним).
+  return `<section class="ts-sec ts-shelfwrap">
+      <div>${fakesHtml}</div>
       <aside class="ts-receipt" id="tsReceipt">${skinReceipt()}</aside>
     </section>`;
 }
