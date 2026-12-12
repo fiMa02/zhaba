@@ -930,6 +930,9 @@ function drawDevStats(hits, total, parts, days, uniq) {
   const products = sorted(views.filter((h) => h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: `<a href="#${esc(h.key)}">${esc(h.title || h.key)}</a>` }));
   const pages = sorted(views.filter((h) => !h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: esc(PAGE_NAMES[h.key] || h.key) }));
   const stat = (items) => sorted(items.map((x) => ({ count: x.count, label: esc(x.name || '(невідомо)') })));
+  // Розміри екранів API віддає кодами (id) без назв — підписуємо самі; порожні групи не показуємо.
+  const SIZES = { phone: 'Телефони', largephone: 'Великі телефони', tablet: 'Планшети', desktop: "Комп'ютери", desktophd: "Комп'ютери, більші за HD", unknown: '(невідомо)' };
+  const sizes = (items) => sorted(items.filter((x) => x.count > 0).map((x) => ({ count: x.count, label: esc(SIZES[x.id] || x.name || '(невідомо)') })));
   // Стовпчикові графіки — по одній серії, тож без легенди; точне число — в підказці при наведенні.
   // pts: [{ tip, v, lbl? }] — lbl, якщо є, підписується під стовпчиком (вибірково, щоб не злипалось).
   const fmtDay = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -1002,7 +1005,7 @@ function drawDevStats(hits, total, parts, days, uniq) {
       ${panel('Країни', list(stat(parts.locations)))}
       ${panel('Браузери', list(stat(parts.browsers)))}
       ${panel('Системи', list(stat(parts.systems)))}
-      ${panel('Екрани', list(stat(parts.sizes)))}
+      ${panel('Екрани', list(sizes(parts.sizes)))}
     </div>
     <p class="note settings-note">Унікальні відвідувачі — браузери, з яких відкривали сайт, по одному на день (за кілька днів — сума по днях); рахуються з дня публікації цієї зміни. «Відвідувачі за GoatCounter» — він рахує людину окремо на кожній сторінці й події, тож одна людина дає кілька. Ваші власні візити з увімкненою панеллю розробника не рахуються. <button type="button" class="ds-forget" id="dsForget">Забути ключ API</button></p>`;
   $('#dsForget').onclick = () => {
