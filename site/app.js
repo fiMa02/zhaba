@@ -2118,7 +2118,8 @@ const TS_NO_DEALS = new Set(['Дім, одяг і дозвілля', 'Товар
 // менше десяти — добираємо другим, третім… товаром з категорій, знову за розміром знижки.
 let tsDeals = null;
 // Звідки беремо товари для головної: на сайті з усіма мережами — з усіх уже завантажених мереж міста.
-const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && !p.out && state.chains.includes(chainOf(p))) : state.products.filter((p) => !p.out));
+// Лише те, що є у вибраному місті: без товарів з ціною найближчого міста (from) і «немає в наявності» (out).
+const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && !p.out && state.chains.includes(chainOf(p))) : state.products.filter((p) => !p.from && !p.out));
 const tsChainPool = (chains) => state.all.filter((p) => chains.includes(chainOf(p)));
 // «Приємність» товару для вітрини (ті самі правила, що в scraper/chain-deals.js): смачні розділи, знижка ≈20–50%,
 // звичайна ціна покупки. 0 — у вітрину не беремо (алкоголь, хімія, гігієна, товари для дому й тварин…).
@@ -2456,7 +2457,7 @@ function skinHome() {
     .filter((p) => p.img && isInflated(p.oldPrice, p.regular))
     .sort((a, b) => inflation(b) - inflation(a))
     .slice(0, 3);
-  const nInflated = state.products.filter((p) => inflation(p) > 0).length;
+  const nInflated = tsPool().filter((p) => inflation(p) > 0).length;
   const fakesHtml = fakes.length
     ? `<section class="ts-sec">
       <div class="ts-sec__head"><div><span class="ts-num">02 / ЖАБА ДУШИТЬ</span><h2 class="ts-h2">Знижки, що не знижки</h2></div>
@@ -2871,7 +2872,7 @@ function initSkinEvents() {
     e.preventDefault();
     if (t.dataset.tsSort) return tsSetFilters({ sort: t.dataset.tsSort });
     if (t.dataset.tsReset != null) return tsSetFilters({ group: '', cat: '', sale: false, card: false, inflated: false, local: false, honest: false, pmin: '', pmax: '', chains: [] });
-    if (t.dataset.tsInflated != null) return tsSetFilters({ q: '', group: '', cat: '', inflated: true, sort: 'discount' });
+    if (t.dataset.tsInflated != null) return tsSetFilters({ q: '', group: '', cat: '', inflated: true, local: true, sort: 'discount' });
     const onList = location.hash === '#/all';
     const patch = { group: t.dataset.tsGroup ?? filters.group, cat: t.dataset.tsCat ?? '' };
     if (!onList) patch.q = ''; // з товару — уся категорія, без старого запиту
