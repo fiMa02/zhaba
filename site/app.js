@@ -554,7 +554,8 @@ function renderPrivacy() {
         '<b>місто й мережу</b>, які ви вибрали, щоб знати, які міста оновлювати першими;',
         '<b>які сторінки, товари й категорії відкривають</b>;',
         '<b>якими функціями користуються</b>: обране, список покупок, сканер штрихкодів, порівняння, сповіщення, фільтри й налаштування. Сам штрихкод надсилається як пошуковий запит;',
-        'ширину екрана, сайт, з якого ви прийшли, і чи відкрито «Жабу» як застосунок.',
+        'ширину екрана, сайт, з якого ви прийшли, і чи відкрито «Жабу» як застосунок;',
+        'один раз на день — позначку «сайт відкривали сьогодні», щоб рахувати кількість відвідувачів. Для цього браузер пам\'ятає лише сьогоднішню дату.',
       ])}
       <p>Що <b>не</b> надсилається: вміст обраного і списку покупок, бажані ціни, IP-адреса, ім'я чи будь-які контакти. Cookies немає, а GoatCounter не зберігає IP: відвідувачів він розрізняє за кодом, який щодня змінюється, тож одну людину між днями не відстежити. Дані бачить лише власник сайту, вони не продаються і не передаються рекламодавцям.</p>
       <p>Статистика не надсилається, якщо в браузері ввімкнено «Do Not Track» або Global Privacy Control. Вимкнути її можна і в <a href="#/settings">налаштуваннях</a>: «Анонімна статистика» → «Не надсилати».</p>
@@ -682,10 +683,13 @@ async function loadDevStats() {
   const total = empty ? { total: 0, total_events: 0, stats: [] } : await gcGet('/stats/total', { ...range, ...only });
   const parts = {};
   for (const k of ['locations', 'toprefs', 'browsers', 'systems', 'sizes']) parts[k] = empty ? [] : (await gcGet(`/stats/${k}`, { ...range, limit: 8, ...only })).stats || [];
+  // Унікальні відвідувачі — подія visit/day (раз на день з браузера); по днях — для графіка.
+  const dayIds = mine.filter((h) => gcStrip(h.path) === 'visit/day').map((h) => h.path_id);
+  const uniq = dayIds.length ? await gcGet('/stats/total', { ...range, include_paths: dayIds }) : null;
   if (!$('#dsBody') || DEV_STATS.days !== days || DEV_STATS.site !== site) return;
-  drawDevStats(mine, total, parts, days);
+  drawDevStats(mine, total, parts, days, uniq);
 }
-function drawDevStats(hits, total, parts, days) {
+function drawDevStats(hits, total, parts, days, uniq) {
   const body = $('#dsBody');
   const n = (v) => (v || 0).toLocaleString('uk');
   const rows = hits.map((h) => ({ ...h, key: gcStrip(h.path) }));
@@ -714,7 +718,8 @@ function drawDevStats(hits, total, parts, days) {
   const pages = sorted(views.filter((h) => !h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: esc(PAGE_NAMES[h.key] || h.key) }));
   const stat = (items) => sorted(items.map((x) => ({ count: x.count, label: esc(x.name || '(невідомо)') })));
   // Відвідувачі по днях — стовпчики (одна серія, тому без легенди); підказка з точним числом при наведенні.
-  const daysList = (total.stats || []).map((d) => ({ day: d.day, v: d.daily || 0 }));
+  // Унікальні (visit/day), а поки їх немає — як рахує GoatCounter.
+  const daysList = ((uniq || total).stats || []).map((d) => ({ day: d.day, v: d.daily || 0 }));
   const maxV = Math.max(1, ...daysList.map((d) => d.v));
   const W = 720, H = 160, gap = 2, bw = daysList.length ? (W - gap * (daysList.length - 1)) / daysList.length : W;
   const fmtDay = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -725,9 +730,9 @@ function drawDevStats(hits, total, parts, days) {
         <text x="0" y="${H + 14}" class="ds-chart__lbl">${fmtDay(daysList[0].day)}</text><text x="${W}" y="${H + 14}" text-anchor="end" class="ds-chart__lbl">${fmtDay(daysList.at(-1).day)}</text>
       </svg><div class="ds-tip" hidden></div>`
     : '<p class="note">Даних за цей період немає.</p>';
-  const tile = (v, label) => `<div class="ds-tile"><b>${n(v)}</b><span>${label}</span></div>`;
+  const tile = (v, label) => `<div class="ds-tile"><b>${v == null ? '—' : n(v)}</b><span>${label}</span></div>`;
   const panel = (title, content, note = '') => `<section class="panel"><div class="panel__head"><h2>${title}</h2>${note ? `<span class="note">${note}</span>` : ''}</div>${content}</section>`;
-  body.innerHTML = `<div class="ds-tiles">${tile(total.total, 'відвідувачів')}${tile(sum(views), 'переглядів сторінок')}${tile(total.total_events, 'подій')}${tile(sum(by(/^(search|barcode)(-miss)?\//)), 'пошуків')}</div>
+  body.innerHTML = `<div class="ds-tiles">${tile(uniq?.total, 'унікальних відвідувачів')}${tile(total.total, 'відвідувачів за GoatCounter')}${tile(sum(views), 'переглядів сторінок')}${tile(total.total_events, 'подій')}${tile(sum(by(/^(search|barcode)(-miss)?\//)), 'пошуків')}</div>
     ${panel(days === 1 ? 'Відвідувачі по годинах доби' : 'Відвідувачі по днях', days === 1 ? '<p class="note">За добу — дивіться підсумок угорі.</p>' : chart)}
     <div class="ds-grid">
       ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає'), 'чого бракує в каталозі')}
@@ -743,7 +748,7 @@ function drawDevStats(hits, total, parts, days) {
       ${panel('Системи', list(stat(parts.systems)))}
       ${panel('Екрани', list(stat(parts.sizes)))}
     </div>
-    <p class="note settings-note">Відвідувачі — унікальні за день, як рахує GoatCounter. Ваші власні візити з увімкненою панеллю розробника не рахуються. <button type="button" class="ds-forget" id="dsForget">Забути ключ API</button></p>`;
+    <p class="note settings-note">Унікальні відвідувачі — браузери, з яких відкривали сайт, по одному на день (за кілька днів — сума по днях); рахуються з дня публікації цієї зміни. «Відвідувачі за GoatCounter» — він рахує людину окремо на кожній сторінці й події, тож одна людина дає кілька. Ваші власні візити з увімкненою панеллю розробника не рахуються. <button type="button" class="ds-forget" id="dsForget">Забути ключ API</button></p>`;
   $('#dsForget').onclick = () => {
     store.set(GC_KEY, '');
     renderDevStats();
@@ -4675,6 +4680,12 @@ function trackView(m) {
   const p = m && state.byId.get(Number(m[1]));
   track(path, p ? p.name : '', false); // заголовок сторінки ще старий — його ставить render() нижче
   trackOnce('place', `visit/${state.city?.slug}/${state.chain}`, `${state.city?.name} · ${CHAINS[state.chain] || state.chain}`);
+  // Раз на календарний день з браузера — так рахуємо унікальних відвідувачів (у браузері лишається тільки дата).
+  const today = new Date().toLocaleDateString('sv');
+  if (!statsOff() && store.get('stDay') !== today) {
+    store.set('stDay', today);
+    track('visit/day', 'Унікальний відвідувач за день');
+  }
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) trackOnce('app', 'visit/app', 'Відкрито як застосунок');
 }
 
