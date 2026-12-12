@@ -72,7 +72,7 @@
   border-bottom: 1.5px solid var(--ink);
 }
 :root[data-ui=tsinnyk] .logo { gap: 10px; }
-:root[data-ui=tsinnyk] .logo svg.ts-frog { width: 46px; height: 40px; }
+:root[data-ui=tsinnyk] .logo svg.ts-frog { width: 46px; height: 40px; margin-left: -2.9px; }
 :root[data-ui=tsinnyk] .logo b { font: 400 26px/1 var(--f-display); color: var(--deep); letter-spacing: .01em; text-transform: uppercase; }
 :root[data-ui=tsinnyk] .logo small { font: 600 10.5px/1.2 var(--f-mono); color: var(--ink-2); letter-spacing: .02em; text-transform: uppercase; margin-top: 3px; }
 :root[data-ui=tsinnyk] .fav-link,
@@ -214,7 +214,7 @@
   :root[data-ui=tsinnyk] .tabbar a { color: #B8E3A0; }
   :root[data-ui=tsinnyk] .tabbar a[aria-current] { color: var(--deep); background: var(--butter); }
   :root[data-ui=tsinnyk] .tabbar a[data-tab="fav"][aria-current] { color: var(--deep); background: var(--pink); }
-  :root[data-ui=tsinnyk] .logo svg.ts-frog { width: 38px; height: 33px; }
+  :root[data-ui=tsinnyk] .logo svg.ts-frog { width: 38px; height: 33px; margin-left: -2.4px; }
   :root[data-ui=tsinnyk] .logo b { font-size: 22px; }
   .ts-mode span { display: none; }
 }
@@ -372,7 +372,8 @@
 :root[data-ui=tsinnyk] .top { background: var(--top-bg); }
 :root[data-ui=tsinnyk] .top__row { padding-block: 16px 10px; gap: 16px 28px; align-items: center; }
 :root[data-ui=tsinnyk] .logo { align-items: flex-end; gap: 12px; }
-:root[data-ui=tsinnyk] .logo svg.ts-frog { width: 58px; height: 51px; transition: width .2s, height .2s; }
+:root[data-ui=tsinnyk] .logo svg.ts-frog { width: 58px; height: 51px; margin-left: -3.6px; transition: width .2s, height .2s, margin-left .2s; }
+/* У малюнку жабки 4 з 64 одиниць порожні ліворуч — зсуваємо на стільки ж, щоб лого стояло врівень з вмістом сторінки. */
 :root[data-ui=tsinnyk] .logo span { gap: 4px; }
 :root[data-ui=tsinnyk] .logo b { font-size: 46px; line-height: .8; letter-spacing: -.03em; transition: font-size .2s; }
 :root[data-ui=tsinnyk] .logo small { font: 500 12.5px/1.1 "Golos Text", sans-serif; text-transform: none; letter-spacing: 0; color: var(--ink-2); margin: 0; }
@@ -421,7 +422,7 @@
 
 /* Після прокрутки — компактна шапка */
 :root[data-ui=tsinnyk] .top.ts-compact .top__row { padding-block: 8px 6px; }
-:root[data-ui=tsinnyk] .top.ts-compact .logo svg.ts-frog { width: 40px; height: 35px; }
+:root[data-ui=tsinnyk] .top.ts-compact .logo svg.ts-frog { width: 40px; height: 35px; margin-left: -2.5px; }
 :root[data-ui=tsinnyk] .top.ts-compact .logo b { font-size: 30px; }
 :root[data-ui=tsinnyk] .top.ts-compact .logo small { display: none; }
 :root[data-ui=tsinnyk] .top.ts-compact .search { padding-block: 4px; }
@@ -431,7 +432,7 @@
 
 @media (max-width: 720px) {
   :root[data-ui=tsinnyk] .logo b { font-size: 30px; }
-  :root[data-ui=tsinnyk] .logo svg.ts-frog { width: 42px; height: 37px; }
+  :root[data-ui=tsinnyk] .logo svg.ts-frog { width: 42px; height: 37px; margin-left: -2.6px; }
   :root[data-ui=tsinnyk] .search { gap: 10px; padding-left: 14px; }
   :root[data-ui=tsinnyk] .search input { font-size: 20px; }
   .ts-search-label { font-size: 10.5px; }
