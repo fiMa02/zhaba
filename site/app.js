@@ -2520,12 +2520,6 @@ function skinProduct(p) {
   skinChrome();
   const prod = app.querySelector('.product');
   if (!prod) return;
-  const crumbs = [
-    '<a href="#/">ГОЛОВНА</a>',
-    p.group && `<a href="#/all" data-ts-group="${esc(p.group)}">${esc(p.group.toUpperCase())}</a>`,
-    p.category && `<a href="#/all" data-ts-group="${esc(p.group || '')}" data-ts-cat="${esc(p.category)}">${esc(p.category.toUpperCase())}</a>`,
-  ].filter(Boolean);
-  prod.insertAdjacentHTML('beforebegin', `<nav class="ts-crumbs" aria-label="Навігація">${crumbs.join(' / ')}</nav>`);
   // Цінник під фото.
   const media = prod.querySelector('.product__media');
   const price = prod.querySelector('.product__price');
