@@ -4,7 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Жаба — історія цін</title>
-  <meta name="description" content="Жаба — трекер цін у супермаркетах: пошук товарів, графік зміни ціни й перевірка акцій.">
+  <meta name="description" content="Жаба — історія цін АТБ у 136 містах: пошук товарів, графік зміни ціни й перевірка, чи справжня знижка.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Жаба — історія цін">
+  <meta property="og:title" content="Жаба — історія цін у супермаркетах">
+  <meta property="og:description" content="Історія цін АТБ у 136 містах. Чи справжня знижка — видно одразу.">
+  <meta property="og:url" content="https://zhaba.in.ua/">
+  <meta property="og:image" content="https://zhaba.in.ua/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#d3f0d9">
   <script>
     // Фіксований масштаб: iOS Safari ігнорує user-scalable=no, тож щипок гасимо вручну.
@@ -82,7 +91,7 @@
       applyTheme();
       matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
       document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">' +
-        '<link rel="stylesheet" href="skin-tsinnyk.css?v=129">');
+        '<link rel="stylesheet" href="skin-tsinnyk.css?v=130">');
     })();
   </script>
   <link rel="canonical" href="https://zhaba.in.ua/">
@@ -92,7 +101,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=129">
+  <link rel="stylesheet" href="style.css?v=130">
 </head>
 <body>
   <header class="top">
@@ -160,10 +169,10 @@
   <footer class="wrap foot">
     <p id="updated"></p>
     <p>Ціни зібрано для одного магазину в кожному місті; в інших магазинах можуть відрізнятися.</p>
-    <p><a href="#/privacy">Конфіденційність</a></p>
+    <p><a href="catalog/">Усі товари</a> · <a href="#/privacy">Конфіденційність</a></p>
   </footer>
 
   <!-- ?v= — та сама версія, що CACHE у sw.js: старий HTML ніколи не отримає новий скрипт (і навпаки) -->
-  <script type="module" src="app.js?v=129"></script>
+  <script type="module" src="app.js?v=130"></script>
 </body>
 </html>

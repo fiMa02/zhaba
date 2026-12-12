@@ -32,6 +32,9 @@ jobs:
           ref: all-chains
           path: test-src
         continue-on-error: true
+      # Сторінки товарів для пошуковиків (/p/<id>/, /catalog/, sitemap.xml) — з даних site/data, у git не зберігаються.
+      - name: Сторінки для пошуковиків
+        run: node .github/seo/build.mjs
       # Тестова копія: сторінка й скрипти з гілки all-chains у site/test/, дані — спільні (../data).
       - name: Тестова копія (/test/)
         run: |

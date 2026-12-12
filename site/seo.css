@@ -1,0 +1,38 @@
+/* Статичні сторінки для пошуковиків (/p/<id>/, /catalog/) — їх будує .github/seo/build.mjs. Кольори — як у «Ціннику». */
+:root { --bg: #F6F2EA; --surface: #FFFDF8; --ink: #2E2A26; --muted: #9A968A; --line: #E2DCCD; --accent: #2F7D4F; --sale: #D0634B; --warn: #A9661C; --warn-soft: #F9EBCB; --good-soft: #DCEBD3; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+main, footer, .top { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+.top { padding-top: 14px; padding-bottom: 14px; }
+.logo { display: inline-flex; gap: 10px; align-items: center; text-decoration: none; color: var(--ink); }
+.logo span { display: flex; flex-direction: column; line-height: 1.15; }
+.logo small { color: var(--muted); font-size: 12px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 19px; margin: 28px 0 10px; }
+.crumbs { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+.product { display: grid; grid-template-columns: 200px 1fr; gap: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+.product__img { width: 200px; height: 200px; object-fit: contain; background: #fff; border-radius: 12px; }
+.meta { color: var(--muted); margin: 0 0 10px; }
+.price { font-size: 30px; font-weight: 700; margin: 0 0 12px; }
+.price small { font-size: 14px; font-weight: 400; color: var(--muted); }
+.price s { font-size: 18px; color: var(--muted); font-weight: 400; }
+.sale { color: var(--sale); }
+.box { padding: 10px 14px; border-radius: 12px; background: #F4F0E6; margin: 0 0 14px; }
+.box--warn { background: var(--warn-soft); }
+.box--good { background: var(--good-soft); }
+.btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 12px 18px; border-radius: 12px; }
+.spark { width: 100%; height: 120px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.spark path { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.facts { padding-left: 20px; }
+.cities, .list, .groups { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.cities li, .list li, .groups li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); }
+.cities li:first-child, .list li:first-child, .groups li:first-child { border-top: 0; }
+.groups small { color: var(--muted); }
+.note { color: var(--muted); font-size: 14px; }
+footer { color: var(--muted); font-size: 14px; padding-top: 24px; padding-bottom: 32px; }
+@media (max-width: 600px) {
+  .product { grid-template-columns: 1fr; }
+  .product__img { width: 100%; height: 220px; }
+  h1 { font-size: 22px; }
+}

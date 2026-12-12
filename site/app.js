@@ -553,7 +553,7 @@ function renderPrivacy() {
         '<b>пошукові запити</b> і скільки товарів знайдено. Особливо цінні запити, за якими нічого не знайшлося: так ми бачимо, яких товарів і назв бракує. Запити, схожі на телефон чи email, не надсилаються;',
         '<b>місто й мережу</b>, які ви вибрали, щоб знати, які міста оновлювати першими;',
         '<b>які сторінки, товари й категорії відкривають</b>;',
-        '<b>якими функціями користуються</b>: обране, список покупок, сканер штрихкодів, порівняння, сповіщення, фільтри й налаштування. Сам штрихкод надсилається як пошуковий запит;',
+        '<b>якими функціями користуються</b>: обране, список покупок, сканер штрихкодів, порівняння, сповіщення, «Поділитися», фільтри й налаштування. Сам штрихкод надсилається як пошуковий запит;',
         'ширину екрана, сайт, з якого ви прийшли, і чи відкрито «Жабу» як застосунок;',
         'один раз на день — позначку «сайт відкривали сьогодні», щоб рахувати кількість відвідувачів. Для цього браузер пам\'ятає лише сьогоднішню дату.',
       ])}
@@ -3590,6 +3590,26 @@ function honestBox(p) {
   return `<p class="${ok ? 'ok-box' : mild ? 'warn-box warn-box--mild' : 'warn-box'}"><b>${ok ? '✓' : p.min30Sale ? '🔁' : mild ? '≈' : '⚠'}</b><span>${what}${note}</span></p>`;
 }
 
+// «Поділитися»: товар АТБ — посиланням на його статичну сторінку /p/<id>/ (гарне прев'ю в месенджерах, її бачить Google;
+// будує .github/seo/build.mjs), інші — поточною адресою. Без Web Share API (ПК) — копіюємо посилання.
+const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
+function bindShare(p) {
+  const btn = $('#shareBtn');
+  if (!btn) return;
+  btn.onclick = async () => {
+    const url = chainOf(p) === 'atb' ? `${location.origin}/p/${p.id}/` : location.href;
+    const text = `${p.name} — ${fmtPrice(p.price)} грн${p.oldPrice ? ` (акція, було ${fmtPrice(p.oldPrice)})` : ''}. Історія ціни на «Жабі»:`;
+    track('feature/share');
+    if (navigator.share) return navigator.share({ title: p.name, text, url }).catch(() => {});
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      btn.lastChild.textContent = 'Посилання скопійовано';
+    } catch {
+      prompt('Скопіюйте посилання:', url);
+    }
+  };
+}
+
 async function renderProduct(id, slug) {
   document.querySelector('.top').classList.add('is-product');
   const seq = ++productSeq;
@@ -3636,7 +3656,7 @@ async function renderProduct(id, slug) {
         ${p.multi && p.multi[1] < p.price ? `<div class="atbcard atbcard--big atbcard--multi">${MULTI_ICON}<b>${fmtPrice(p.multi[1])} грн</b> за штуку при купівлі від ${p.multi[0]} шт <span class="note">(−${pct(p.multi[1], p.price)}%)</span></div>` : ''}
         ${honestBox(p)}
         <div id="warn"></div>
-        <div class="product__actions"><span class="fav-actions">${favActions(p)}</span>${cartToggle(p)}<a class="btn btn--primary" href="${CHAIN_SITE[chainOf(p)][0]}${esc(p.url)}" target="_blank" rel="noopener">Відкрити на ${CHAIN_SITE[chainOf(p)][1]} ↗</a></div>
+        <div class="product__actions"><span class="fav-actions">${favActions(p)}</span>${cartToggle(p)}<button class="btn share-btn" id="shareBtn">${SHARE}Поділитися</button><a class="btn btn--primary" href="${CHAIN_SITE[chainOf(p)][0]}${esc(p.url)}" target="_blank" rel="noopener">Відкрити на ${CHAIN_SITE[chainOf(p)][1]} ↗</a></div>
       </div>
     </div>
     <section class="panel">
@@ -3657,6 +3677,7 @@ async function renderProduct(id, slug) {
         : ''
     }`;
   bindFavTarget(p);
+  bindShare(p);
   if (SKIN) skinProduct(p);
   if ($('#vs')) renderChainVs($('#vs'), p);
   if ($('#compare')) renderCompare($('#compare'), p);

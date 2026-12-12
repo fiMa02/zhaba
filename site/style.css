@@ -635,7 +635,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 }
 
 /* Список покупок */
-.cart-link svg, .cart-btn svg, .cart-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cart-link svg, .cart-btn svg, .cart-toggle svg, .share-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .cart-link__n { background: var(--accent); }
 .cart-link[aria-current] { color: var(--accent); }
 .cart-link[aria-current] svg { fill: none; }

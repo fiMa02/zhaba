@@ -2,6 +2,10 @@
 # (scripts/), залежності й інші службові файли лишаються тільки на домашньому комп'ютері.
 /*
 !/site/
+# Сторінки для пошуковиків — будуються під час публікації (.github/seo/build.mjs).
+/site/p/
+/site/catalog/
+/site/sitemap.xml
 !/.github/
 !/.gitignore
 !/.gitattributes
