@@ -340,10 +340,6 @@
 .ts-sug__recent button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
 
 /* Сторінка товару */
-.ts-crumbs { font: 600 12px var(--f-mono); letter-spacing: .04em; color: var(--ink-2); margin: 6px 0 14px; }
-.ts-crumbs a { color: var(--ink); text-decoration: none; }
-.ts-crumbs a:hover { color: var(--accent); }
-:root[data-ui=tsinnyk] .product:has(.ts-crumbs) .back, :root[data-ui=tsinnyk] #app:has(.ts-crumbs) > .back { display: none; }
 .ts-pleft { min-width: 0; }
 .ts-ptag {
   position: relative; z-index: 1; margin: -48px 14px 0 18px; background: var(--tag); border-radius: 14px; padding: 14px 16px 12px 40px;
