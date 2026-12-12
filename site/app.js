@@ -887,6 +887,9 @@ function drawDevStats(hits, total, parts, days, uniq) {
   const products = sorted(views.filter((h) => h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: `<a href="#${esc(h.key)}">${esc(h.title || h.key)}</a>` }));
   const pages = sorted(views.filter((h) => !h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: esc(PAGE_NAMES[h.key] || h.key) }));
   const stat = (items) => sorted(items.map((x) => ({ count: x.count, label: esc(x.name || '(невідомо)') })));
+  // Розміри екранів API віддає кодами (id) без назв — підписуємо самі; порожні групи не показуємо.
+  const SIZES = { phone: 'Телефони', largephone: 'Великі телефони', tablet: 'Планшети', desktop: "Комп'ютери", desktophd: "Комп'ютери, більші за HD", unknown: '(невідомо)' };
+  const sizes = (items) => sorted(items.filter((x) => x.count > 0).map((x) => ({ count: x.count, label: esc(SIZES[x.id] || x.name || '(невідомо)') })));
   // Відвідувачі по днях — стовпчики (одна серія, тому без легенди); підказка з точним числом при наведенні.
   // Унікальні (visit/day), а поки їх немає — як рахує GoatCounter.
   const daysList = ((uniq || total).stats || []).map((d) => ({ day: d.day, v: d.daily || 0 }));
@@ -916,7 +919,7 @@ function drawDevStats(hits, total, parts, days, uniq) {
       ${panel('Країни', list(stat(parts.locations)))}
       ${panel('Браузери', list(stat(parts.browsers)))}
       ${panel('Системи', list(stat(parts.systems)))}
-      ${panel('Екрани', list(stat(parts.sizes)))}
+      ${panel('Екрани', list(sizes(parts.sizes)))}
     </div>
     <p class="note settings-note">Унікальні відвідувачі — браузери, з яких відкривали сайт, по одному на день (за кілька днів — сума по днях); рахуються з дня публікації цієї зміни. «Відвідувачі за GoatCounter» — він рахує людину окремо на кожній сторінці й події, тож одна людина дає кілька. Ваші власні візити з увімкненою панеллю розробника не рахуються. <button type="button" class="ds-forget" id="dsForget">Забути ключ API</button></p>`;
   $('#dsForget').onclick = () => {
