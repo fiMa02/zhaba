@@ -162,7 +162,7 @@ const store = {
 // Порожній STATS_URL — нічого не надсилається. На localhost події лише пишуться в консоль ([stats]).
 const STATS_URL = 'https://fima02.goatcounter.com/count'; // лічильник GoatCounter (кабінет: https://fima02.goatcounter.com)
 const STATS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-// Власник сайту з увімкненою панеллю розробника (?dev=1) теж не рахується.
+// Власник сайту з увімкненою панеллю розробника (?dev=<пароль>) теж не рахується.
 const statsOff = () => store.get('noStats') === '1' || store.get('dev') === '1' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true || location.pathname.includes('/test/');
 function track(path, title = '', event = true) {
   if (statsOff()) return;
@@ -1954,12 +1954,28 @@ if (SKIN) {
   if (img) img.outerHTML = FROG_SVG;
 }
 // ---------- Панель розробника (лише для власника сайту) ----------
-// Вмикається один раз адресою з ?dev=1 (запам'ятовується в цьому браузері), вимикається ?dev=0.
-// Відвідувачі її не бачать — але це не захист: хто знає параметр, теж може її ввімкнути.
+// Вмикається один раз адресою з ?dev=<пароль> (запам'ятовується в цьому браузері), вимикається ?dev=0.
+// У коді — лише SHA-256 пароля, сам пароль — у власника (локальний файл dev-link.txt, у git не потрапляє).
+// Після перевірки пароль прибираємо з адреси, щоб не лишався в історії; якщо підійшов — перезавантажуємо з панеллю.
+// Це не справжній захист (сайт статичний, свій браузер кожен може змінити), але й панель нічого таємного не відкриває:
+// статистика сайту потребує окремого ключа API GoatCounter.
+const DEV_HASH = '75f7d59d0e2d6dacb3403a6e7df856309b6a91b5de7940d021d31f518012832c';
 const DEV = (() => {
-  const v = new URLSearchParams(location.search).get('dev');
-  if (v === '1') store.set('dev', '1');
-  else if (v === '0') store.set('dev', '');
+  const q = new URLSearchParams(location.search);
+  const v = q.get('dev');
+  if (v === '0') store.set('dev', '');
+  else if (v && crypto.subtle) {
+    q.delete('dev');
+    const clean = location.pathname + (q.toString() ? `?${q}` : '') + location.hash;
+    history.replaceState(null, '', clean);
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)).then((b) => {
+      const hex = [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+      if (hex === DEV_HASH && store.get('dev') !== '1') {
+        store.set('dev', '1');
+        location.reload();
+      }
+    });
+  }
   return store.get('dev') === '1';
 })();
 if (DEV) {
@@ -4870,7 +4886,7 @@ function openWelcome() {
   paintStores();
   el.querySelector('.welcome__go').focus({ preventScroll: true });
 }
-// Вітальне вікно відкривається з панелі розробника (?dev=1) — кнопки в шапці немає.
+// Вітальне вікно відкривається з панелі розробника (?dev=<пароль>) — кнопки в шапці немає.
 
 app.innerHTML = skeleton();
 loadCities()
