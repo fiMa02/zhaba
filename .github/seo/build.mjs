@@ -106,7 +106,7 @@ const page = ({ title, desc, canon, body, og }) => `<!doctype html>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${ORIGIN}${canon}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Жаба — історія цін">
+<meta property="og:site_name" content="Жаба — трекер супермаркетів">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${ORIGIN}${canon}">
