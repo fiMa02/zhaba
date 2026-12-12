@@ -1039,7 +1039,10 @@ html.is-welcome { overflow: hidden; }
 
 /* ---------- Статистика сайту для власника (#/dev/stats) ---------- */
 .ds-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.ds-ext { margin-left: auto; font-size: 13px; color: var(--muted); }
+.ds-ext { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.ds-ext a { color: inherit; }
+.ds-refresh { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.ds-refresh:disabled { opacity: .5; cursor: progress; }
 .ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .ds-tile { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 2px; }
 .ds-tile b { font-size: 28px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

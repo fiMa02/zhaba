@@ -42,6 +42,8 @@ jobs:
             mkdir -p site/test
             # Усі стилі (*.css): style.css і теми, напр. skin-tsinnyk.css («Цінник»), — щоб нова тема не губилась на /test/.
             cp test-src/site/index.html test-src/site/app.js test-src/site/*.css test-src/site/manifest.webmanifest test-src/site/icon* site/test/
+            # boot.js (ранні налаштування сторінки) — з'явився з версії 131; у старішій гілці його може не бути.
+            if [ -f test-src/site/boot.js ]; then cp test-src/site/boot.js site/test/; fi
             sed -i -E "s#(['\`])data/#\1../data/#g" site/test/app.js
           fi
       - uses: actions/configure-pages@v6

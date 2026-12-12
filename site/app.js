@@ -505,7 +505,7 @@ function renderSettings(keepScroll = false) {
 // ---------- Конфіденційність ----------
 // Чесний опис того, що сайт зберігає і куди звертається браузер. Оновлювати разом зі змінами в зборі даних
 // (аналітика, нові сторонні сервіси) — і дату PRIVACY_DATE теж.
-const PRIVACY_DATE = '11 грудня 2026';
+const PRIVACY_DATE = '12 грудня 2026';
 function renderPrivacy() {
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Конфіденційність — Жаба';
@@ -529,7 +529,7 @@ function renderPrivacy() {
     <section class="panel">
       <div class="panel__head"><h2>Камера і сповіщення</h2></div>
       ${li([
-        '<b>Камера</b> вмикається лише тоді, коли ви натискаєте «Сканувати штрихкод». Зображення обробляється прямо на пристрої, нікуди не надсилається і не записується. Якщо браузер не вміє розпізнавати штрихкоди сам (Safari, iPhone), сайт завантажує бібліотеку розпізнавання з cdn.jsdelivr.net.',
+        '<b>Камера</b> вмикається лише тоді, коли ви натискаєте «Сканувати штрихкод». Зображення обробляється прямо на пристрої, нікуди не надсилається і не записується. Якщо браузер не вміє розпізнавати штрихкоди сам (Safari, iPhone), сайт завантажує бібліотеку розпізнавання — з цього ж сайту.',
         '<b>Сповіщення</b> надходять лише після вашого дозволу. Перевірка цін іде на вашому пристрої: сайт не знає, хто підписався і що у вас в обраному.',
         '<b>Геолокацію</b> сайт не запитує: місто ви вибираєте самі.',
       ])}
@@ -541,7 +541,6 @@ function renderPrivacy() {
         '<b>GitHub Pages</b> — хостинг сайту й даних про ціни (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
         '<b>Google Fonts</b> — шрифти (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">політика Google</a>);',
         '<b>сайти магазинів</b> — звідти завантажуються фото товарів;',
-        '<b>cdn.jsdelivr.net</b> — лише для сканера штрихкодів на iPhone;',
         '<b>GoatCounter</b> — анонімна статистика (див. нижче).',
       ])}
       <p>Рекламних мереж і cookies для стеження на сайті немає.</p>
@@ -597,13 +596,30 @@ async function gcGet(path, params = {}) {
   if (!key) throw Object.assign(new Error('Немає ключа API'), { auth: true });
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) for (const x of [].concat(v)) qs.append(k, x);
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+  // «Failed to fetch» у GoatCounter буває часто: обрив з'єднання або 429 без CORS-заголовків (браузер бачить
+  // це як мережеву помилку). Тож мережеві помилки, таймаут, 429 і 5xx повторюємо до 6 разів зі зростаючою паузою.
+  const TRIES = 6;
   for (let attempt = 0; ; attempt++) {
-    const wait = gcLast + 300 - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const wait = gcLast + 350 - Date.now();
+    if (wait > 0) await sleep(wait);
     gcLast = Date.now();
-    const r = await fetch(`${GC_API}${path}?${qs}`, { headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' } });
-    if (r.status === 429 && attempt < 3) {
-      await new Promise((res) => setTimeout(res, 1100));
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    let r;
+    try {
+      r = await fetch(`${GC_API}${path}?${qs}`, { headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: ctl.signal });
+    } catch (err) {
+      if (attempt < TRIES - 1) {
+        await sleep(1000 * (attempt + 1));
+        continue;
+      }
+      throw new Error(err.name === 'AbortError' ? 'GoatCounter не відповів за 30 секунд' : `немає зв'язку з GoatCounter (${err.message})`);
+    } finally {
+      clearTimeout(timer);
+    }
+    if ((r.status === 429 || r.status >= 500) && attempt < TRIES - 1) {
+      await sleep(r.status === 429 ? 1100 : 1000 * (attempt + 1));
       continue;
     }
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error(r.status === 401 ? 'Ключ API не підходить' : 'У ключа немає права «Read statistics»'), { auth: true });
@@ -623,7 +639,10 @@ const FEATURE_NAMES = {
   'feature/notify/default': 'Закрили запит сповіщень', 'feature/wipe': 'Стерли свої дані', 'feature/stats-off': 'Вимкнули статистику', 'visit/app': 'Відкрили як застосунок',
   'filter/sale': 'Фільтр «Акції»', 'filter/card': 'Фільтр «З карткою АТБ»', 'filter/inflated': 'Фільтр «Завищені акції»', 'filter/local': 'Фільтр «Тільки у вибраному місті»',
 };
-function renderDevStats() {
+// Отримане зберігаємо до перезавантаження сторінки: повернення до вже відкритого періоду — миттєве, «Оновити» — наново.
+const gcCache = new Map();
+function renderDevStats(force = false) {
+  if (force === true) gcCache.delete(`${DEV_STATS.days}|${DEV_STATS.site}`);
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Статистика сайту — Жаба';
   if (!DEV) {
@@ -635,9 +654,10 @@ function renderDevStats() {
   app.innerHTML = `${backLink()}<h1 class="page-title">Статистика сайту</h1>
     <div class="ds-bar">${seg('days', { 1: 'Доба', 7: 'Тиждень', 30: 'Місяць', 90: '3 місяці' }, DEV_STATS.days)}
       ${seg('site', { all: 'Усі версії', main: 'Основний', test: 'Усі мережі (/test/)' }, DEV_STATS.site)}
-      <a class="ds-ext" href="${GC_API.replace('/api/v0', '')}" target="_blank" rel="noopener">GoatCounter ↗</a></div>
+      <span class="ds-ext"><span class="note" id="dsWhen"></span><button type="button" class="ds-refresh" id="dsRefresh">↻ Оновити</button><a href="${GC_API.replace('/api/v0', '')}" target="_blank" rel="noopener">GoatCounter ↗</a></span></div>
     <div id="dsBody"><div class="sk" style="height:220px;border-radius:12px;margin-top:16px"></div></div>`;
   app.querySelector('.ds-bar').onclick = (e) => {
+    if (e.target.closest('#dsRefresh')) return renderDevStats(true);
     const b = e.target.closest('[data-ds]');
     if (!b) return;
     DEV_STATS[b.dataset.ds] = b.dataset.ds === 'days' ? +b.dataset.v : b.dataset.v;
@@ -650,7 +670,7 @@ function showDevStatsError(err) {
   if (!body) return;
   if (!err.auth) {
     body.innerHTML = `<p class="status">Не вдалося отримати статистику: ${esc(err.message)}.<br><button type="button" id="dsRetry">Спробувати ще</button></p>`;
-    $('#dsRetry').onclick = renderDevStats;
+    $('#dsRetry').onclick = () => renderDevStats(true);
     return;
   }
   const site = GC_API.replace('/api/v0', '');
@@ -668,6 +688,26 @@ function showDevStatsError(err) {
 }
 async function loadDevStats() {
   const { days, site } = DEV_STATS;
+  const ck = `${days}|${site}`;
+  const btn = $('#dsRefresh');
+  const shown = (at) => {
+    const when = $('#dsWhen');
+    if (when) when.textContent = `дані на ${new Date(at).toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}`;
+  };
+  if (gcCache.has(ck)) {
+    const c = gcCache.get(ck);
+    drawDevStats(...c.args);
+    shown(c.at);
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    await fetchDevStats(days, site, ck, shown);
+  } finally {
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
+}
+async function fetchDevStats(days, site, ck, shown) {
   const end = Date.now() + 3600e3;
   const range = { start: gcHour(end - days * 86400e3), end: gcHour(end) };
   // Усі шляхи за період (перегляди й події) — сторінками по 100.
@@ -686,8 +726,11 @@ async function loadDevStats() {
   // Унікальні відвідувачі — подія visit/day (раз на день з браузера); по днях — для графіка.
   const dayIds = mine.filter((h) => gcStrip(h.path) === 'visit/day').map((h) => h.path_id);
   const uniq = dayIds.length ? await gcGet('/stats/total', { ...range, include_paths: dayIds }) : null;
+  const args = [mine, total, parts, days, uniq];
+  gcCache.set(ck, { args, at: Date.now() });
   if (!$('#dsBody') || DEV_STATS.days !== days || DEV_STATS.site !== site) return;
-  drawDevStats(mine, total, parts, days, uniq);
+  drawDevStats(...args);
+  shown(Date.now());
 }
 function drawDevStats(hits, total, parts, days, uniq) {
   const body = $('#dsBody');
@@ -1347,8 +1390,11 @@ async function renderNewYear() {
   const chains = Object.keys(st.basket.chains).filter((ch) => (MULTI_CHAIN ? own(ch) : ch === 'atb'));
   if (!chains.length) return el.remove();
   const defs = st.basket.items;
-  // cost[ch][k] — вартість позиції k у мережі ch (Infinity, якщо такого товару в мережі немає).
-  const cost = Object.fromEntries(chains.map((ch) => [ch, st.basket.chains[ch].items.map((x, k) => (x[6] || !x[1] ? Infinity : x[5] * defs[k][3]))]));
+  // cost[ch][k] — скільки заплатимо за позицію k у мережі ch: вагові — за потрібну вагу, штучні — за цілі упаковки
+  // (Infinity, якщо такого товару в мережі немає).
+  const cost = Object.fromEntries(
+    chains.map((ch) => [ch, st.basket.chains[ch].items.map((x, k) => (x[6] || !x[1] ? Infinity : nyWeighed(x, defs[k]) ? x[5] * defs[k][3] : nyPacks(x, defs[k]) * x[3]))]),
+  );
   // План для набору мереж: кожну позицію — там, де вона найдешевша.
   const plan = (set) => {
     const pick = defs.map((_, k) => set.reduce((best, ch) => (cost[ch][k] < (best ? cost[best][k] : Infinity) ? ch : best), null));
@@ -1390,9 +1436,11 @@ async function renderNewYear() {
         <div class="ny__ghead"><span class="chain chain--${ch}">${esc(CHAINS[ch])}</span><span class="note">${ks.length} ${plural(ks.length, 'позиція', 'позиції', 'позицій')}</span><b>${grn(sum)}</b></div>
         <ul class="ny__list">${ks
           .map((k) => {
-            const [, id, name, , , , , tag] = st.basket.chains[ch].items[k];
+            const x = st.basket.chains[ch].items[k];
+            const [, id, name, , , , , tag] = x;
+            const n = nyWeighed(x, defs[k]) ? 0 : nyPacks(x, defs[k]);
             const badge = tag === 'card' ? '<small class="ny__tag ny__tag--card">з карткою</small>' : tag ? `<small class="ny__tag">від ${tag} шт</small>` : '';
-            return `<li><span>${esc(defs[k][1])}</span><a href="#/p/${id}">${esc(name)}</a><b>${grn(cost[ch][k])}${badge}</b></li>`;
+            return `<li><span>${esc(defs[k][1])}</span><a href="#/p/${id}">${n > 1 ? `${n} × ` : ''}${esc(name)}</a><b>${grn(cost[ch][k])}${badge}</b></li>`;
           })
           .join('')}</ul>
       </div>`;
@@ -1406,7 +1454,7 @@ async function renderNewYear() {
       const sum = parts.reduce((a, [key, q]) => {
         const k = keyIdx.get(key);
         const ch = p.pick[k];
-        return a + (ch ? (cost[ch][k] / defs[k][3]) * q : 0);
+        return a + (ch ? st.basket.chains[ch].items[k][5] * q : 0);
       }, 0);
       const what = parts.map(([key]) => defs[keyIdx.get(key)]?.[1]).filter(Boolean).join(', ');
       return `<div class="ny__dish" title="${esc(what)}"><span>${esc(name)}</span><b>${grn(sum)}</b></div>`;
@@ -1427,8 +1475,18 @@ async function renderNewYear() {
     <div class="ny__groups">${groups}</div>
     ${miss.length ? `<p class="note">Немає в жодній мережі міста: ${esc(miss.join(', '))}.</p>` : ''}
     <div class="cart-actions"><button type="button" class="btn ny__add" data-ny-add="${nyPick}">${BAG}Додати в список покупок</button></div>
-    <p class="note">Суми орієнтовні — за ціною за кг чи л у потрібній кількості; у список кладемо цілі упаковки. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
+    <p class="note">Штучні товари рахуємо цілими упаковками (скільки треба), вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
 }
+// Позиція кошика x (рядок мережі) для def: ваговий товар (купуємо на вагу) чи штучний (цілі упаковки).
+// Старі файли статистики ще без прапорця — тоді дивимось на сам товар, якщо його каталог завантажено.
+function nyWeighed(x, def) {
+  if (x[8] != null) return x[8] === 1;
+  const prod = state.byId.get(x[1]);
+  return prod ? prod.unit === 'кг' : x[4] === 1 && def[2] === 'кг';
+}
+// Скільки упаковок штучного товару треба (невеликий недобір, до 15% упаковки, — не докуповуємо).
+const nyPacks = (x, def) => Math.max(1, Math.ceil(def[3] / x[4] - 0.15));
+
 // Додає вибраний варіант новорічного кошика в список покупок (цілі упаковки, вагові — у кг).
 function addNewYear(i) {
   const p = nyPlans?.[i];
@@ -1438,11 +1496,12 @@ function addNewYear(i) {
     const defs = st.basket.items;
     p.pick.forEach((ch, k) => {
       if (!ch) return;
-      const [, id, name, , inPack] = st.basket.chains[ch].items[k];
+      const x = st.basket.chains[ch].items[k];
+      const [, id, name] = x;
       const need = defs[k][3];
       const prod = state.byId.get(id);
-      const unit = prod?.unit || (inPack === 1 && defs[k][2] === 'кг' ? 'кг' : 'шт');
-      const q = unit === 'кг' ? Math.max(0.1, Math.round(need * 10) / 10) : Math.max(1, Math.ceil(need / inPack - 0.15));
+      const unit = nyWeighed(x, defs[k]) ? 'кг' : prod?.unit && prod.unit !== 'кг' ? prod.unit : 'шт';
+      const q = unit === 'кг' ? Math.max(0.1, Math.round(need * 10) / 10) : nyPacks(x, defs[k]);
       const old = cart[id];
       cart[id] = { q: old ? Math.max(old.q, q) : q, done: false, name: prod?.name || name, img: prod?.img || '', unit, chain: ch };
       n++;
@@ -1679,7 +1738,10 @@ async function lookupBarcode(q) {
 // або знімок штрихкоду звичайною камерою телефону («Сфотографувати»: її автофокус краще бере дрібні штрихкоди).
 // Розпізнає вбудований BarcodeDetector (Chrome, Android), інакше — бібліотека ZXing (Safari, iPhone).
 const SCAN_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
-const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
+// Бібліотека — копія @zxing/browser 0.1.5 (з @zxing/library 0.21.0) на самому сайті, у vendor/zxing/, а не зі стороннього CDN:
+// так її не можна підмінити на чужому сервері, і політика безпеки (CSP) пускає скрипти лише з цього сайту.
+// Шлях від кореня — щоб працював і з тестової копії /test/.
+const ZXING = '/vendor/zxing/browser.js';
 const hasDetector = async () => 'BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats().catch(() => [])).includes('ean_13');
 // Задня камера з високою роздільністю (щоб штрихкод читався з відстані, коли камера близько не фокусується).
 const CAMERA = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } };
@@ -4765,7 +4827,9 @@ function route(e) {
       else renderList();
     } catch (err) {
       console.error(err);
-      app.innerHTML = '<p class="status">Не вдалося показати сторінку.<br><button onclick="location.reload()">Оновити</button></p>';
+      // Без onclick="…" у розмітці: вбудовані обробники забороняє політика безпеки (CSP в index.html).
+      app.innerHTML = '<p class="status">Не вдалося показати сторінку.<br><button type="button" id="reloadBtn">Оновити</button></p>';
+      $('#reloadBtn').addEventListener('click', () => location.reload());
     }
     if (restore != null) scrollTo(0, restore);
   };

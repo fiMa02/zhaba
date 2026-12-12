@@ -1,9 +1,9 @@
 // Оболонка сайту — з кешу; дані — спершу з мережі (щоб ціни були свіжими), з кешу лише офлайн.
-const V = 130; // збільшувати разом із ?v= в index.html при кожній зміні сайту
+const V = 132; // збільшувати разом із ?v= в index.html при кожній зміні сайту
 const CACHE = `pricetrail-v${V}`;
 // Обране (копія з localStorage сторінки) і вже надіслані сповіщення — не видаляються при оновленні.
 const STATE = 'pricetrail-state';
-const SHELL = ['./', 'index.html', `style.css?v=${V}`, `app.js?v=${V}`, 'icon.svg', 'manifest.webmanifest'];
+const SHELL = ['./', 'index.html', `boot.js?v=${V}`, `style.css?v=${V}`, `app.js?v=${V}`, 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

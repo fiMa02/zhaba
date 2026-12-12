@@ -4,6 +4,7 @@
 // Запускається під час публікації (.github/workflows/deploy.yml) з даних у site/data; у git результат не зберігається.
 //
 //   node .github/seo/build.mjs   — локально, щоб переглянути (npm run serve → /p/<id>/)
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,11 +79,29 @@ function sparkline(hist) {
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Графік ціни"><path d="${d}"/></svg>`;
 }
 
+// Єдиний скрипт сторінки. Політика безпеки (CSP) дозволяє лише його — за хешем вмісту, тож хеш рахуємо з цього ж тексту.
+const STATS_JS = `
+// Анонімний перегляд сторінки (GoatCounter) — як на основному сайті, з тими самими винятками.
+(function(){try{if(localStorage.getItem('noStats')==='1'||localStorage.getItem('dev')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||location.hostname!=='zhaba.in.ua')return}catch(e){}
+var r=document.referrer.indexOf(location.origin)===0?'':document.referrer;
+new Image().src='https://fima02.goatcounter.com/count?'+new URLSearchParams({p:location.pathname,t:document.title.slice(0,120),r:r,s:screen.width,rnd:Math.random().toString(36).slice(2)})})();
+`;
+const CSP = [
+  "default-src 'self'",
+  `script-src 'sha256-${crypto.createHash('sha256').update(STATS_JS).digest('base64')}'`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+
 const page = ({ title, desc, canon, body, og }) => `<!doctype html>
 <html lang="uk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${ORIGIN}${canon}">
@@ -103,12 +122,7 @@ ${body}
 </main>
 <footer><p>Ціни зібрано з сайту АТБ для одного магазину в кожному місті; в інших магазинах можуть відрізнятися. Оновлено ${fmtDate(updated)}.</p>
 <p><a href="/">Головна</a> · <a href="/catalog/">Усі товари</a> · <a href="/#/privacy">Конфіденційність</a></p></footer>
-<script>
-// Анонімний перегляд сторінки (GoatCounter) — як на основному сайті, з тими самими винятками.
-(function(){try{if(localStorage.getItem('noStats')==='1'||localStorage.getItem('dev')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||location.hostname!=='zhaba.in.ua')return}catch(e){}
-var r=document.referrer.indexOf(location.origin)===0?'':document.referrer;
-new Image().src='https://fima02.goatcounter.com/count?'+new URLSearchParams({p:location.pathname,t:document.title.slice(0,120),r:r,s:screen.width,rnd:Math.random().toString(36).slice(2)})})();
-</script>
+<script>${STATS_JS}</script>
 </body>
 </html>
 `;
