@@ -1112,3 +1112,6 @@ html.is-welcome { overflow: hidden; }
 .fb-item__head time { color: var(--muted); font-size: 13px; }
 .fb-item__msg { margin: 8px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fb-item .note { font-size: 13px; }
+.fb-item__head > span { display: inline-flex; align-items: center; gap: 8px; }
+.fb-item__del { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 999px; font-size: 13px; color: var(--muted); }
+.fb-item__del:hover { color: var(--sale); border-color: var(--sale); }
