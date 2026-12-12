@@ -209,7 +209,11 @@ function trackSearch(q, n) {
   }, 2000);
 }
 
-const cityDir = () => `data/cities/${state.city.slug}`;
+// Дані цін: поки — з цього ж сайту (data/), після переїзду — зі сховища Cloudflare R2 (DATA_ORIGIN).
+// На локальному перегляді — завжди локальні файли. Для /test/ deploy.yml і preview.mjs дописують «../» перед 'data/.
+const DATA_ORIGIN = '';
+const DATA = DATA_ORIGIN && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? `${DATA_ORIGIN}/` : 'data/';
+const cityDir = () => `${DATA}cities/${state.city.slug}`;
 
 // ---------- ТЕСТ: кілька мереж ----------
 // Каталоги інших мереж (поки Сільпо — один магазин у Хмельницькому) лежать у data/chains/<мережа>/<місто>/
@@ -262,10 +266,10 @@ const NATIONAL = new Set(['thrash', 'grosh']);
 // Якщо в місті мережа онлайн не продає (from — див. loadCities), каталог — її найближчого міста.
 const chainDir = (chain, slug = state.city.slug) =>
   chain === 'atb'
-    ? `data/cities/${slug}`
+    ? `${DATA}cities/${slug}`
     : NATIONAL.has(chain)
-      ? `data/chains/${chain}`
-      : `data/chains/${chain}/${state.chainCities[chain]?.find((x) => x.slug === slug)?.from || slug}`;
+      ? `${DATA}chains/${chain}`
+      : `${DATA}chains/${chain}/${state.chainCities[chain]?.find((x) => x.slug === slug)?.from || slug}`;
 // Позначка мережі (на сторінці товару й у порівнянні).
 const chainTag = (p) => (MULTI_CHAIN ? `<span class="chain chain--${chainOf(p)}">${CHAINS[chainOf(p)]}</span>` : '');
 
@@ -285,7 +289,7 @@ function showPlace() {
 }
 
 async function loadCities() {
-  state.cities = await fetch('data/cities.json').then((r) => r.json());
+  state.cities = await fetch(`${DATA}cities.json`).then((r) => r.json());
   state.chainCities = { atb: state.cities };
   if (MULTI_CHAIN) {
     // Міста інших мереж — ті з наших, де мережа є (адреса — її магазину). «Траш!» — лише акції, однакові в усіх його магазинах.
@@ -295,7 +299,7 @@ async function loadCities() {
       fetch(file)
         .then((r) => (r.ok ? r.json() : fallback))
         .catch(() => fallback);
-    const [nearby, ...lists] = await Promise.all([json('data/chains/nearby.json', {}), ...[...CITY_CHAINS, 'thrash'].map((c) => json(`data/chains/${c}/cities.json`, []))]);
+    const [nearby, ...lists] = await Promise.all([json(`${DATA}chains/nearby.json`, {}), ...[...CITY_CHAINS, 'thrash'].map((c) => json(`${DATA}chains/${c}/cities.json`, []))]);
     [...CITY_CHAINS, 'thrash'].forEach((c, i) => {
       const own = lists[i].map((x) => state.cities.find((y) => y.slug === x.slug) && { ...state.cities.find((y) => y.slug === x.slug), ...(x.address ? { address: x.address } : {}) }).filter(Boolean);
       for (const x of nearby[c] || []) {
@@ -938,7 +942,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--top-h', `
 // у data/chains/<мережа>/catalog.json (scraper/chain-pack.js); у products.json міста — ціни й те, що відрізняється.
 const chainCatalogs = {};
 const chainCatalog = (c) =>
-  (chainCatalogs[c] ||= fetch(`data/chains/${c}/catalog.json`)
+  (chainCatalogs[c] ||= fetch(`${DATA}chains/${c}/catalog.json`)
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({})));
 async function chainProducts(c, slug = state.city.slug) {
@@ -982,7 +986,7 @@ async function ensureChains(chains) {
 let catalogCache;
 async function withCatalog(extra) {
   if (!extra.length || extra[0].name) return;
-  catalogCache ||= fetch('data/catalog.json')
+  catalogCache ||= fetch(`${DATA}catalog.json`)
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}));
   const cat = await catalogCache;
@@ -1008,14 +1012,14 @@ async function loadData() {
     CITY_CHAINS.includes(state.chain) ? optional(`${chainDir(state.chain)}/meta.json`, null) : null,
     // «Цінник» на сайті з усіма мережами: кілька найприємніших чесних акцій кожної мережі міста (scraper/chain-deals.js) —
     // для «Чесних знижок дня», не вантажачи каталоги всіх мереж.
-    SKIN && MULTI_CHAIN ? optional(`data/chains/deals/${state.city.slug}.json`, null) : null,
+    SKIN && MULTI_CHAIN ? optional(`${DATA}chains/deals/${state.city.slug}.json`, null) : null,
     ...eager.map((c) => chainProducts(c)),
   ]);
   await withCatalog(extra);
   // Акції «Траш!» — якщо в місті є його магазини. До state.chains (порівняння каталогів) не входять: це лише акції.
   const hasThrash = state.chainCities.thrash?.some((c) => c.slug === state.city.slug);
   const [thrash, thrashMeta] = hasThrash
-    ? await Promise.all([optional('data/chains/thrash/products.json', []), optional('data/chains/thrash/meta.json', null)])
+    ? await Promise.all([optional(`${DATA}chains/thrash/products.json`, []), optional(`${DATA}chains/thrash/meta.json`, null)])
     : [[], null];
   state.thrash = thrash;
   // Мережі, що є в цьому місті (для порівняння на сторінці товару); state.loaded — чиї товари вже в state.all.
@@ -1808,7 +1812,7 @@ function sameByName(sample, chain) {
 }
 async function lookupBarcode(q) {
   const code = q.trim().replace(/^0+/, '');
-  const shard = await fetch(`data/barcodes/${code.slice(-2).padStart(2, '0')}.json`)
+  const shard = await fetch(`${DATA}barcodes/${code.slice(-2).padStart(2, '0')}.json`)
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}));
   const entry = shard[code];
@@ -3001,12 +3005,12 @@ if (SKIN) {
 // щоденний індекс наших міст (avg у data/compare/index.json).
 let priceLevels;
 const loadLevels = () =>
-  (priceLevels ||= fetch('data/levels.json')
+  (priceLevels ||= fetch(`${DATA}levels.json`)
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null)
     .then(async (lv) => {
       if (lv?.cities?.length) return lv;
-      const idx = await fetch('data/compare/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const idx = await fetch(`${DATA}compare/index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (!idx?.avg) return null;
       const at = new Map(idx.cities.map((slug, i) => [slug, i]));
       return { cities: state.cities.filter((c) => at.has(c.slug)).map((c) => ({ ...c, v: idx.avg[at.get(c.slug)] })) };
@@ -3016,12 +3020,12 @@ const fmtPct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${String(Math.abs(v).t
 // Історія знімків: data/levels/index.json — дати, data/levels/<дата>.json — знімок того тижня.
 let levelWeeks;
 const loadWeeks = () =>
-  (levelWeeks ||= fetch('data/levels/index.json')
+  (levelWeeks ||= fetch(`${DATA}levels/index.json`)
     .then((r) => (r.ok ? r.json() : []))
     .catch(() => []));
 const weekCache = new Map();
 const loadWeek = (date) => {
-  if (!weekCache.has(date)) weekCache.set(date, fetch(`data/levels/${date}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  if (!weekCache.has(date)) weekCache.set(date, fetch(`${DATA}levels/${date}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   return weekCache.get(date);
 };
 
@@ -3034,7 +3038,7 @@ const loadChainLevels = () =>
     ? Promise.resolve({})
     : (chainLevels ||= Promise.all(
         LEVEL_CHAINS.map((c) =>
-          fetch(`data/chains/${c}/levels.json`)
+          fetch(`${DATA}chains/${c}/levels.json`)
             .then((r) => (r.ok ? r.json() : null))
             .catch(() => null),
         ),
@@ -3366,7 +3370,7 @@ function renderStatsPage() {
 // і зростання звичайних цін за до 30 днів.
 const statsCache = new Map();
 const loadCityStats = (slug) => {
-  if (!statsCache.has(slug)) statsCache.set(slug, fetch(`data/stats/${slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  if (!statsCache.has(slug)) statsCache.set(slug, fetch(`${DATA}stats/${slug}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   return statsCache.get(slug);
 };
 const grn = (v) => `${Math.round(v).toLocaleString('uk')} грн`;
@@ -3697,7 +3701,7 @@ async function cityProduct(slug, id) {
   if (!cityCatalogs.has(key)) {
     cityCatalogs.set(
       key,
-      (chain === 'atb' ? fetch(`data/cities/${slug}/products.json`).then((r) => r.json()) : chainProducts(chain, slug))
+      (chain === 'atb' ? fetch(`${DATA}cities/${slug}/products.json`).then((r) => r.json()) : chainProducts(chain, slug))
         .then((list) => new Map(list.map((x) => [x.id, x])))
         .catch(() => new Map()),
     );
@@ -4046,7 +4050,7 @@ function vsRow(p, picked) {
 // будує scraper/chain-categories.js (назви підкатегорій у мережах різні).
 let chainCats;
 const loadChainCats = () =>
-  (chainCats ||= fetch('data/chains/silpo/categories.json')
+  (chainCats ||= fetch(`${DATA}chains/silpo/categories.json`)
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null));
 async function renderVs(el, p, other, onChange) {
@@ -4304,14 +4308,14 @@ async function loadCompare(id, chain = 'atb') {
   const key = `${chain}/${shard}`;
   if (!compareShards.has(key)) {
     // Шлях цілком у лапках (`data/…`): для /test/ deploy.yml і preview.mjs дописують «../» лише перед 'data/ і `data/.
-    compareShards.set(key, fetch(chain === 'atb' ? `data/compare/${shard}.json` : `data/chains/${chain}/compare/${shard}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+    compareShards.set(key, fetch(chain === 'atb' ? `${DATA}compare/${shard}.json` : `${DATA}chains/${chain}/compare/${shard}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
   }
   return (await compareShards.get(key))[id] || {};
 }
 
 // Мапа: межі областей (Natural Earth, суспільне надбання) у проєкції, з якою зберігали контури.
 let mapData;
-const loadMap = () => (mapData ||= fetch('data/ukraine.json').then((r) => r.json()));
+const loadMap = () => (mapData ||= fetch(`${DATA}ukraine.json`).then((r) => r.json()));
 const mapXY = (m, c) => [(c.lon - m.lonMin) * m.k * m.cos, (m.latMax - c.lat) * m.k];
 // Номер області, в якій лежить точка (правило even-odd, як і в заливці контурів).
 function regionAt(m, [x, y]) {
