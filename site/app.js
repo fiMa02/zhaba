@@ -3289,7 +3289,7 @@ function renderHome() {
   const top = document.querySelector('.top');
   top.classList.remove('is-product');
   top.classList.add('is-home');
-  document.title = 'Жаба — історія цін';
+  document.title = 'Жаба — трекер супермаркетів';
   const d = todayData();
   const tabs = d ? d.tabs.filter((t) => t[2].length) : [];
   const all = `<a class="home-all" href="#/all">Усі товари <b>${state.products.length.toLocaleString('uk')}</b> →</a>`;
@@ -3467,7 +3467,7 @@ function initFilterPanel() {
 
 function renderList() {
   document.querySelector('.top').classList.remove('is-product', 'is-home');
-  document.title = 'Жаба — історія цін';
+  document.title = 'Жаба — трекер супермаркетів';
   const q = filters.q.trim();
   if (isBarcode(q) && state.barcode?.q !== q) {
     app.innerHTML = skeleton(4);
