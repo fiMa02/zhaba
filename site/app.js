@@ -3724,7 +3724,8 @@ function honestBox(p) {
 }
 
 // «Поділитися»: товар АТБ — посиланням на його статичну сторінку /p/<id>/ (гарне прев'ю в месенджерах, її бачить Google;
-// будує .github/seo/build.mjs), інші — поточною адресою. Без Web Share API (ПК) — копіюємо посилання.
+// будує .github/seo/build.mjs), інші — поточною адресою. Системне вікно «Поділитися» — лише на сенсорних пристроях:
+// на ПК (Windows) воно часто не відкривається («Не вдалося показати способи надсилання»), тож там копіюємо посилання.
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 function bindShare(p) {
   const btn = $('#shareBtn');
@@ -3733,10 +3734,12 @@ function bindShare(p) {
     const url = chainOf(p) === 'atb' ? `${location.origin}/p/${p.id}/` : location.href;
     const text = `${p.name} — ${fmtPrice(p.price)} грн${p.oldPrice ? ` (акція, було ${fmtPrice(p.oldPrice)})` : ''}. Історія ціни на «Жабі»:`;
     track('feature/share');
-    if (navigator.share) return navigator.share({ title: p.name, text, url }).catch(() => {});
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: p.name, text, url }).catch(() => {});
     try {
       await navigator.clipboard.writeText(`${text} ${url}`);
       btn.lastChild.textContent = 'Посилання скопійовано';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => btn.isConnected && (btn.lastChild.textContent = 'Поділитися'), 2500);
     } catch {
       prompt('Скопіюйте посилання:', url);
     }
