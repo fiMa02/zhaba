@@ -80,9 +80,13 @@ function sparkline(hist) {
 }
 
 // Єдиний скрипт сторінки. Політика безпеки (CSP) дозволяє лише його — за хешем вмісту, тож хеш рахуємо з цього ж тексту.
+// Стоїть у <head>, щоб перехід у сайт (нижче) стався до показу сторінки.
 const STATS_JS = `
+// Посилання з кнопки «Поділитися» (/p/<id>/?go) — одразу на сторінку товару в самому сайті. Месенджери беруть прев'ю
+// з цієї сторінки без скриптів, а пошуковики заходять без ?go (адреси з sitemap.xml, canonical) — для них сторінка лишається.
+(function(){var m=location.pathname.match(/^\\/p\\/(\\d+)\\/?$/);if(m&&/[?&]go(=|&|$)/.test(location.search)){location.replace('/#/p/'+m[1]);window.__go=1}})();
 // Анонімний перегляд сторінки (GoatCounter) — як на основному сайті, з тими самими винятками.
-(function(){try{if(localStorage.getItem('noStats')==='1'||localStorage.getItem('dev')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||location.hostname!=='zhaba.in.ua')return}catch(e){}
+(function(){if(window.__go)return;try{if(localStorage.getItem('noStats')==='1'||localStorage.getItem('dev')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||location.hostname!=='zhaba.in.ua')return}catch(e){}
 var r=document.referrer.indexOf(location.origin)===0?'':document.referrer;
 new Image().src='https://fima02.goatcounter.com/count?'+new URLSearchParams({p:location.pathname,t:document.title.slice(0,120),r:r,s:screen.width,rnd:Math.random().toString(36).slice(2)})})();
 `;
@@ -114,6 +118,7 @@ const page = ({ title, desc, canon, body, og }) => `<!doctype html>
 <meta name="twitter:card" content="${og ? 'summary' : 'summary_large_image'}">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/seo.css">
+<script>${STATS_JS}</script>
 </head>
 <body>
 <header class="top"><a class="logo" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span><b>Жаба</b><small>історія цін у супермаркетах</small></span></a></header>
@@ -122,7 +127,6 @@ ${body}
 </main>
 <footer><p>Ціни зібрано з сайту АТБ для одного магазину в кожному місті; в інших магазинах можуть відрізнятися. Оновлено ${fmtDate(updated)}.</p>
 <p><a href="/">Головна</a> · <a href="/catalog/">Усі товари</a> · <a href="/#/privacy">Конфіденційність</a></p></footer>
-<script>${STATS_JS}</script>
 </body>
 </html>
 `;

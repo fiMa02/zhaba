@@ -3731,7 +3731,8 @@ function bindShare(p) {
   const btn = $('#shareBtn');
   if (!btn) return;
   btn.onclick = async () => {
-    const url = chainOf(p) === 'atb' ? `${location.origin}/p/${p.id}/` : location.href;
+    // ?go — статична сторінка одразу відкриває товар у сайті (прев'ю в месенджерах лишається з неї).
+    const url = chainOf(p) === 'atb' ? `${location.origin}/p/${p.id}/?go` : location.href;
     const text = `${p.name} — ${fmtPrice(p.price)} грн${p.oldPrice ? ` (акція, було ${fmtPrice(p.oldPrice)})` : ''}. Історія ціни на «Жабі»:`;
     track('feature/share');
     if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: p.name, text, url }).catch(() => {});
