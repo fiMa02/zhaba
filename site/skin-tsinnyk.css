@@ -425,6 +425,10 @@
 :root[data-ui=tsinnyk] .top.ts-compact .logo svg.ts-frog { width: 40px; height: 35px; margin-left: -2.5px; }
 :root[data-ui=tsinnyk] .top.ts-compact .logo b { font-size: 30px; }
 :root[data-ui=tsinnyk] .top.ts-compact .logo small { display: none; }
+/* Без підпису слово «ЖАБА» — по центру жабки. Літери великі й без виносних елементів, тож їхня середина на .065em нижче
+   за середину рядка (line-height .8) — підтягуємо на стільки ж. */
+:root[data-ui=tsinnyk] .top.ts-compact .logo { align-items: center; }
+:root[data-ui=tsinnyk] .top.ts-compact .logo b { position: relative; top: -.065em; }
 :root[data-ui=tsinnyk] .top.ts-compact .search { padding-block: 4px; }
 :root[data-ui=tsinnyk] .top.ts-compact .search input { font-size: 20px; padding: 4px 0; }
 :root[data-ui=tsinnyk] .top.ts-compact .scan-btn, :root[data-ui=tsinnyk] .top.ts-compact .ts-clear { width: 38px; height: 38px; }
@@ -441,6 +445,8 @@
 @media (max-width: 440px) {
   :root[data-ui=tsinnyk] .logo span { display: grid; }
   :root[data-ui=tsinnyk] .logo small { display: none; }
+  :root[data-ui=tsinnyk] .logo { align-items: center; }
+  :root[data-ui=tsinnyk] .logo b { position: relative; top: -.065em; }
   .ts-search-label { display: none; }
 }
 :root[data-ui=tsinnyk] .fav-link__n[hidden] { display: none; }
