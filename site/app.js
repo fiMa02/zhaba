@@ -547,7 +547,7 @@ function renderPrivacy() {
         '<b>сайти магазинів</b> — звідти завантажуються фото товарів;',
         '<b>cdn.jsdelivr.net</b> — лише для сканера штрихкодів на iPhone;',
         '<b>GoatCounter</b> — анонімна статистика (див. нижче);',
-        '<b>Supabase</b> — лише якщо ви надсилаєте відгук через кнопку «Написати нам»: там зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали (<a href="https://supabase.com/privacy" target="_blank" rel="noopener">політика Supabase</a>). Їх читає лише власник сайту.',
+        '<b>Cloudflare</b> — лише якщо ви надсилаєте відгук через кнопку «Написати нам»: там зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">політика Cloudflare</a>). Їх читає лише власник сайту.',
       ])}
       <p>Рекламних мереж і cookies для стеження на сайті немає.</p>
     </section>
@@ -590,23 +590,21 @@ function renderPrivacy() {
 }
 
 // ---------- Відгуки: кнопка в шапці → вікно з формою; читає власник на #/dev/feedback ----------
-// Повідомлення зберігаються в базі Supabase (таблиця feedback). Ключ нижче — публічний (publishable/anon):
-// з ним можна лише ДОДАТИ повідомлення, прочитати їх не можна (так налаштовано в самій базі, RLS).
-// Читає їх лише функція feedback_list, яка приймає окремий ключ читання; у базі лежить тільки його SHA-256,
+// Повідомлення приймає Cloudflare Worker (код і SQL — у cloudflare/ на домашньому комп'ютері) і зберігає в базі D1.
+// Додати відгук може будь-хто, а прочитати чи видалити — лише з ключем читання: у Worker'і лежить тільки його SHA-256,
 // а сам ключ власник вводить на сторінці #/dev/feedback — він зберігається лише в його браузері.
-const FB_URL = 'https://laohqhjcucglztboxjby.supabase.co'; // напр. https://abcdefgh.supabase.co
-const FB_KEY = 'sb_publishable_cE-a3Dwp0bu5ZsNBr_m1Mg_EZYTIfN3'; // Project Settings → API Keys → publishable (sb_publishable_…) або legacy anon
+const FB_URL = 'https://zhaba-feedback.manachin-02-aaa.workers.dev'; // адреса Worker'а, напр. https://zhaba-feedback.<акаунт>.workers.dev
 const FB_READ = 'fbKey';
 const FB_WAIT = 60e3; // не частіше одного повідомлення на хвилину з одного браузера
 async function fbApi(path, body) {
-  if (!FB_URL || !FB_KEY) throw new Error('збереження відгуків ще не налаштоване');
+  if (!FB_URL) throw new Error('збереження відгуків ще не налаштоване');
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 20000);
   let r;
   try {
-    r = await fetch(`${FB_URL}/rest/v1/${path}`, {
+    r = await fetch(`${FB_URL}/${path}`, {
       method: 'POST',
-      headers: { apikey: FB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: ctl.signal,
     });
@@ -617,11 +615,10 @@ async function fbApi(path, body) {
   }
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
-    throw Object.assign(new Error(e.message || `сервер відповів ${r.status}`), { auth: /bad key/.test(e.message || '') });
+    const text = r.status === 429 ? 'забагато повідомлень за хвилину, спробуйте трохи згодом' : e.message || `сервер відповів ${r.status}`;
+    throw Object.assign(new Error(text), { auth: e.message === 'bad key' });
   }
-  // Додавання (return=minimal) відповідає порожнім 201 — тоді null.
-  const text = await r.text();
-  return text ? JSON.parse(text) : null;
+  return r.json();
 }
 function openFeedback() {
   let dlg = $('#fbDlg');
@@ -665,7 +662,7 @@ function openFeedback() {
     btn.disabled = true;
     btn.textContent = 'Надсилаємо…';
     try {
-      await fbApi('feedback', {
+      await fbApi('send', {
         name: name || null,
         message,
         page: location.hash.slice(0, 200) || '#/',
@@ -721,7 +718,7 @@ function renderDevFeedback() {
   };
   const key = store.get(FB_READ);
   if (!key) return askKey();
-  fbApi('rpc/feedback_list', { key })
+  fbApi('list', { key })
     .then((rows) => {
       const when = $('#fbWhen');
       if (when) when.textContent = `дані на ${new Date().toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}`;
@@ -733,10 +730,22 @@ function renderDevFeedback() {
         .map((r) => {
           const at = new Date(r.created_at).toLocaleString('uk', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
           const meta = [r.city, r.site === 'test' ? 'усі мережі (/test/)' : '', r.page && r.page !== '#/' ? r.page : ''].filter(Boolean).map(esc).join(' · ');
-          return `<li class="fb-item"><div class="fb-item__head"><b>${r.name ? esc(r.name) : 'Без імені'}</b><time>${at}</time></div>
+          return `<li class="fb-item"><div class="fb-item__head"><b>${r.name ? esc(r.name) : 'Без імені'}</b><span><time>${at}</time><button type="button" class="fb-item__del" data-fb-del="${+r.id}" aria-label="Видалити відгук" title="Видалити">✕</button></span></div>
             <p class="fb-item__msg">${esc(r.message)}</p>${meta ? `<div class="note">${meta}</div>` : ''}</li>`;
         })
         .join('')}</ul>`;
+      body.querySelector('.fb-list').onclick = async (e) => {
+        const b = e.target.closest('[data-fb-del]');
+        if (!b || !confirm('Видалити цей відгук назавжди?')) return;
+        b.disabled = true;
+        try {
+          await fbApi('delete', { key, id: +b.dataset.fbDel });
+          renderDevFeedback();
+        } catch (err) {
+          b.disabled = false;
+          alert(`Не вдалося видалити: ${err.message}`);
+        }
+      };
     })
     .catch((err) => {
       if (err.auth) return askKey('Ключ не підходить. Введіть інший.');
