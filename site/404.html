@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Сторінка «не знайдено» (GitHub Pages віддає її на будь-яку неіснуючу адресу) — без скриптів, усі шляхи від кореня. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex">
+<title>Сторінку не знайдено — Жаба</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@600&display=swap">
+<style>
+  :root {
+    --bg: #F6F2EA; --surface: #FFFDF8; --ink: #2E2A26; --muted: #8C877B; --line: #E2DCCD;
+    --accent: #2F7D4F; --accent-soft: #DCEBD3; --deep: #1E4D33; --butter: #F7DC8A;
+    --f-display: "Dela Gothic One", "Golos Text", system-ui, sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh; display: flex; flex-direction: column;
+    background: var(--bg); color: var(--ink);
+    font: 400 16px/1.5 "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .bar { height: 6px; background: var(--deep); }
+  header { max-width: 1120px; width: 100%; margin: 0 auto; padding: 18px 20px; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .logo svg { width: 46px; height: 40px; }
+  .logo b { display: block; font: 400 26px/1 var(--f-display); color: var(--deep); text-transform: uppercase; }
+  .logo small { display: block; font: 600 10.5px/1.2 var(--f-mono); text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+  main { flex: 1; display: grid; place-items: center; padding: 20px 20px 56px; }
+  .card {
+    width: min(620px, 100%); text-align: center;
+    background: var(--surface); border-radius: 24px; padding: 40px 28px 34px;
+    box-shadow: 0 1px 2px rgba(46, 42, 38, .04), 0 6px 18px rgba(46, 42, 38, .07);
+  }
+  .code { display: flex; justify-content: center; align-items: center; gap: 6px; font: 400 clamp(84px, 20vw, 140px)/1 var(--f-display); color: var(--deep); }
+  .code svg { width: clamp(96px, 23vw, 160px); height: auto; animation: hop 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+  @keyframes hop {
+    0%, 60%, 100% { transform: translateY(0) scale(1, 1); }
+    68% { transform: translateY(0) scale(1.08, .9); }
+    78% { transform: translateY(-18%) scale(.96, 1.05); }
+    88% { transform: translateY(0) scale(1.04, .95); }
+  }
+  @media (prefers-reduced-motion: reduce) { .code svg { animation: none; } }
+  .tag { display: inline-block; margin: 18px 0 8px; padding: 4px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font: 600 11px/1.4 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
+  h1 { margin: 0 0 8px; font: 400 clamp(22px, 4vw, 30px)/1.15 var(--f-display); }
+  p { margin: 0 auto; max-width: 440px; color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 11px 18px; border-radius: 12px; font-weight: 600; text-decoration: none; color: var(--ink); background: var(--bg); border: 1px solid var(--line); transition: transform .12s, border-color .12s; }
+  .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .btn--main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn--main:hover { background: var(--deep); border-color: var(--deep); }
+  .btn:focus-visible { outline: 3px solid var(--butter); outline-offset: 2px; }
+  footer { text-align: center; padding: 0 20px 24px; font: 600 11px/1.4 var(--f-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<header>
+  <a class="logo" href="/" aria-label="Жаба — на головну">
+    <svg viewBox="0 0 64 56" aria-hidden="true"><circle cx="18" cy="16" r="12" fill="#2F7D4F"/><circle cx="46" cy="16" r="12" fill="#2F7D4F"/><path d="M4 34c0-11 12-18 28-18s28 7 28 18-12 18-28 18S4 45 4 34Z" fill="#2F7D4F"/><circle cx="18" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="46" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="19.5" cy="17" r="3" fill="#2E2A26"/><circle cx="47.5" cy="17" r="3" fill="#2E2A26"/><circle cx="12" cy="36" r="3.5" fill="#F7DC8A"/><circle cx="52" cy="36" r="3.5" fill="#F7DC8A"/><path d="M18 36c4.5 5 9 7 14 7s9.5-2 14-7" fill="none" stroke="#1E4D33" stroke-width="3" stroke-linecap="round"/></svg>
+    <span><b>Жаба</b><small>щоб жаба не душила</small></span>
+  </a>
+</header>
+<main>
+  <div class="card">
+    <div class="code" aria-label="404">
+      <span aria-hidden="true">4</span>
+      <!-- Розгублена жаба замість нуля: очі дивляться вбік, рот — «о». -->
+      <svg viewBox="0 0 64 56" aria-hidden="true"><circle cx="18" cy="16" r="12" fill="#2F7D4F"/><circle cx="46" cy="16" r="12" fill="#2F7D4F"/><path d="M4 34c0-11 12-18 28-18s28 7 28 18-12 18-28 18S4 45 4 34Z" fill="#2F7D4F"/><circle cx="18" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="46" cy="16" r="6.5" fill="#F6F2EA"/><circle cx="15.5" cy="14" r="3" fill="#2E2A26"/><circle cx="43.5" cy="14" r="3" fill="#2E2A26"/><circle cx="12" cy="37" r="3.5" fill="#F7DC8A"/><circle cx="52" cy="37" r="3.5" fill="#F7DC8A"/><ellipse cx="32" cy="40" rx="5" ry="4" fill="#1E4D33"/></svg>
+      <span aria-hidden="true">4</span>
+    </div>
+    <span class="tag">Помилка 404</span>
+    <h1>Тут нічого не квакає</h1>
+    <p>Такої сторінки немає: адресу могли надрукувати з помилкою, а товар — прибрати з каталогу. Ціни нікуди не поділись — шукайте їх тут:</p>
+    <nav class="actions" aria-label="Куди перейти">
+      <a class="btn btn--main" href="/">На головну</a>
+      <a class="btn" href="/catalog/">Усі товари</a>
+      <a class="btn" href="/#/promo">Акції АТБ</a>
+    </nav>
+  </div>
+</main>
+<footer>Жаба — трекер супермаркетів</footer>
+</body>
+</html>

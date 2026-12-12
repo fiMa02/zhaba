@@ -760,24 +760,67 @@ function drawDevStats(hits, total, parts, days, uniq) {
   const products = sorted(views.filter((h) => h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: `<a href="#${esc(h.key)}">${esc(h.title || h.key)}</a>` }));
   const pages = sorted(views.filter((h) => !h.key.startsWith('/p/'))).map((h) => ({ count: h.count, label: esc(PAGE_NAMES[h.key] || h.key) }));
   const stat = (items) => sorted(items.map((x) => ({ count: x.count, label: esc(x.name || '(невідомо)') })));
-  // Відвідувачі по днях — стовпчики (одна серія, тому без легенди); підказка з точним числом при наведенні.
-  // Унікальні (visit/day), а поки їх немає — як рахує GoatCounter.
-  const daysList = ((uniq || total).stats || []).map((d) => ({ day: d.day, v: d.daily || 0 }));
-  const maxV = Math.max(1, ...daysList.map((d) => d.v));
-  const W = 720, H = 160, gap = 2, bw = daysList.length ? (W - gap * (daysList.length - 1)) / daysList.length : W;
+  // Стовпчикові графіки — по одній серії, тож без легенди; точне число — в підказці при наведенні.
+  // pts: [{ tip, v, lbl? }] — lbl, якщо є, підписується під стовпчиком (вибірково, щоб не злипалось).
   const fmtDay = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
-  const chart = daysList.length
-    ? `<svg class="ds-chart" viewBox="0 0 ${W} ${H + 18}" preserveAspectRatio="none" role="img" aria-label="Відвідувачі по днях">
+  const bars = (pts, aria, { small = false, unit = '' } = {}) => {
+    if (!pts.length || !pts.some((p) => p.v)) return '<p class="note">Даних за цей період немає.</p>';
+    const maxV = Math.max(1, ...pts.map((p) => p.v));
+    const W = 720, H = small ? 110 : 160, gap = 2, bw = (W - gap * (pts.length - 1)) / pts.length, r = Math.min(4, bw / 2);
+    const axis = pts.map((p, i) => (p.lbl ? `<span${i === 0 ? ' class="is-first"' : i === pts.length - 1 ? ' class="is-last"' : ''} style="left:${((i * (bw + gap) + bw / 2) / W) * 100}%">${p.lbl}</span>` : '')).join('');
+    return `<svg class="ds-chart${small ? ' ds-chart--small' : ''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${aria}">
         <line x1="0" x2="${W}" y1="${H}" y2="${H}" class="ds-chart__base"/>
-        ${daysList.map((d, i) => { const h = d.v ? Math.max(3, (d.v / maxV) * (H - 8)) : 0; const x = i * (bw + gap); return `<g class="ds-chart__col" data-tip="${fmtDay(d.day)}: ${n(d.v)}"><rect class="ds-chart__hit" x="${x}" y="0" width="${bw + gap}" height="${H}"/>${h ? `<path class="ds-chart__bar" d="M${x},${H} V${H - h + 4} q0,-4 4,-4 h${Math.max(0, bw - 8)} q4,0 4,4 V${H} Z"/>` : ''}</g>`; }).join('')}
-        <text x="0" y="${H + 14}" class="ds-chart__lbl">${fmtDay(daysList[0].day)}</text><text x="${W}" y="${H + 14}" text-anchor="end" class="ds-chart__lbl">${fmtDay(daysList.at(-1).day)}</text>
-      </svg><div class="ds-tip" hidden></div>`
-    : '<p class="note">Даних за цей період немає.</p>';
+        ${pts.map((p, i) => {
+          const h = p.v ? Math.max(3, (p.v / maxV) * (H - 8)) : 0;
+          const x = i * (bw + gap);
+          return `<g class="ds-chart__col" data-tip="${p.tip}: ${n(Math.round(p.v * 10) / 10)}${unit}"><rect class="ds-chart__hit" x="${x}" y="0" width="${bw + gap}" height="${H}"/>${h ? `<path class="ds-chart__bar" d="M${x},${H} V${H - h + r} q0,-${r} ${r},-${r} h${Math.max(0, bw - 2 * r)} q${r},0 ${r},${r} V${H} Z"/>` : ''}</g>`;
+        }).join('')}
+      </svg><div class="ds-tip" hidden></div><div class="ds-axis">${axis}</div>`;
+  };
+  // Підписи лише на першому й останньому стовпчику (і кількох між ними, якщо стовпчиків небагато).
+  const edgeLabels = (pts, every) => pts.map((p, i) => ({ ...p, lbl: i === 0 || i === pts.length - 1 || (every && i % every === 0 && pts.length - 1 - i >= every / 2) ? p.lbl : '' }));
+  // Відвідувачі: унікальні (visit/day), а поки їх немає — як рахує GoatCounter. stats — [{ day, daily, hourly[24] }].
+  const vStats = (uniq || total).stats || [];
+  const daysList = vStats.map((d) => ({ tip: fmtDay(d.day), v: d.daily || 0, lbl: fmtDay(d.day) }));
+  // Доба: останні 24 години. Години — за часовим поясом у налаштуваннях GoatCounter (зазвичай київський, як і в браузері).
+  const hoursAll = vStats.flatMap((d) => (d.hourly || []).map((v, h) => ({ day: d.day, h, v: v || 0 })));
+  const today = vStats.at(-1)?.day;
+  const nowH = new Date().getHours();
+  const cut = hoursAll.findIndex((x) => x.day === today && x.h === nowH);
+  const last24 = (cut >= 0 ? hoursAll.slice(Math.max(0, cut - 23), cut + 1) : hoursAll.slice(-24)).map((x) => ({ tip: `${fmtDay(x.day)}, ${String(x.h).padStart(2, '0')}:00`, v: x.v, lbl: `${String(x.h).padStart(2, '0')}:00` }));
+  const chart = days === 1 ? bars(edgeLabels(last24, 6), 'Відвідувачі по годинах за останню добу') : bars(edgeLabels(daysList, days <= 7 ? 1 : days <= 30 ? 7 : 14), 'Відвідувачі по днях');
+  // Коли заходять: середнє на день за кожну годину доби і за кожен день тижня.
+  const nDays = Math.max(1, vStats.length);
+  const byHour = Array.from({ length: 24 }, (_, h) => ({ tip: `${String(h).padStart(2, '0')}:00–${String(h + 1).padStart(2, '0')}:00`, v: vStats.reduce((s, d) => s + ((d.hourly || [])[h] || 0), 0) / nDays, lbl: h % 3 ? '' : `${String(h).padStart(2, '0')}` }));
+  const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+  const wdSum = Array(7).fill(0), wdCnt = Array(7).fill(0);
+  for (const d of vStats) {
+    const w = (new Date(`${d.day}T12:00:00`).getDay() + 6) % 7;
+    wdSum[w] += d.daily || 0;
+    wdCnt[w]++;
+  }
+  const byWeekday = WD.map((name, w) => ({ tip: `${name}, у середньому`, v: wdCnt[w] ? wdSum[w] / wdCnt[w] : 0, lbl: name }));
+  // Пошуки й перегляди товарів по днях — із денних рядів кожного шляху (stats у /stats/hits).
+  const series = (list) => {
+    const m = new Map(vStats.map((d) => [d.day, 0]));
+    for (const h of list) for (const d of h.stats || []) if (m.has(d.day)) m.set(d.day, m.get(d.day) + (d.daily || 0));
+    return [...m].map(([day, v]) => ({ tip: fmtDay(day), v, lbl: fmtDay(day) }));
+  };
+  const hasSeries = rows.some((h) => Array.isArray(h.stats));
+  const every = days <= 7 ? 1 : days <= 30 ? 7 : 14;
+  const searchDays = series(by(/^(search|barcode)(-miss)?\//));
+  const missDays = series(by(/^(search|barcode)-miss\//));
+  const productDays = series(views.filter((h) => h.key.startsWith('/p/')));
   const tile = (v, label) => `<div class="ds-tile"><b>${v == null ? '—' : n(v)}</b><span>${label}</span></div>`;
   const panel = (title, content, note = '') => `<section class="panel"><div class="panel__head"><h2>${title}</h2>${note ? `<span class="note">${note}</span>` : ''}</div>${content}</section>`;
   body.innerHTML = `<div class="ds-tiles">${tile(uniq?.total, 'унікальних відвідувачів')}${tile(total.total, 'відвідувачів за GoatCounter')}${tile(sum(views), 'переглядів сторінок')}${tile(total.total_events, 'подій')}${tile(sum(by(/^(search|barcode)(-miss)?\//)), 'пошуків')}</div>
-    ${panel(days === 1 ? 'Відвідувачі по годинах доби' : 'Відвідувачі по днях', days === 1 ? '<p class="note">За добу — дивіться підсумок угорі.</p>' : chart)}
+    ${panel(days === 1 ? 'Відвідувачі за останні 24 години' : 'Відвідувачі по днях', chart)}
     <div class="ds-grid">
+      ${days > 1 ? panel('О котрій заходять', bars(byHour, 'Відвідувачі за годинами доби, у середньому на день', { small: true }), 'у середньому на день') : ''}
+      ${days > 1 ? panel('Дні тижня', bars(byWeekday, 'Відвідувачі за днями тижня, у середньому', { small: true }), 'у середньому за день') : ''}
+      ${hasSeries && days > 1 ? panel('Пошуки по днях', bars(edgeLabels(searchDays, every), 'Пошуки по днях', { small: true })) : ''}
+      ${hasSeries && days > 1 ? panel('Не знайшли по днях', bars(edgeLabels(missDays, every), 'Пошуки без результату по днях', { small: true }), 'пошуки без результату') : ''}
+      ${hasSeries && days > 1 ? panel('Перегляди товарів по днях', bars(edgeLabels(productDays, every), 'Перегляди карток товарів по днях', { small: true })) : ''}
       ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає'), 'чого бракує в каталозі')}
       ${panel('Популярні запити', list(searches))}
       ${panel('Товари', list(products))}
@@ -796,23 +839,23 @@ function drawDevStats(hits, total, parts, days, uniq) {
     store.set(GC_KEY, '');
     renderDevStats();
   };
-  const svg = body.querySelector('.ds-chart');
-  if (svg) {
-    const tip = body.querySelector('.ds-tip');
+  for (const svg of body.querySelectorAll('.ds-chart')) {
+    const tip = svg.nextElementSibling;
+    const off = () => {
+      tip.hidden = true;
+      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
+    };
     svg.addEventListener('pointermove', (e) => {
       const col = e.target.closest('.ds-chart__col');
-      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
-      if (!col) return (tip.hidden = true);
+      off();
+      if (!col) return;
       col.classList.add('is-on');
       tip.textContent = col.dataset.tip;
       tip.hidden = false;
       const box = svg.parentElement.getBoundingClientRect();
-      tip.style.left = `${Math.min(box.width - 90, Math.max(0, e.clientX - box.left - 40))}px`;
+      tip.style.left = `${Math.min(box.width - tip.offsetWidth, Math.max(0, e.clientX - box.left - tip.offsetWidth / 2))}px`;
     });
-    svg.addEventListener('pointerleave', () => {
-      tip.hidden = true;
-      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
-    });
+    svg.addEventListener('pointerleave', off);
   }
 }
 
@@ -1836,7 +1879,7 @@ function filtered() {
       (!filters.sale || p.oldPrice) &&
       (!filters.card || state.chain !== 'atb' || p.cardPrice) &&
       (!filters.inflated || inflation(p) > 0) &&
-      (!filters.local || !p.from) &&
+      (!filters.local || (!p.from && !p.out)) &&
       (!SKIN || skinPass(p)) &&
       words.every((w) => p._q.includes(w)),
   );
@@ -2075,7 +2118,7 @@ const TS_NO_DEALS = new Set(['Дім, одяг і дозвілля', 'Товар
 // менше десяти — добираємо другим, третім… товаром з категорій, знову за розміром знижки.
 let tsDeals = null;
 // Звідки беремо товари для головної: на сайті з усіма мережами — з усіх уже завантажених мереж міста.
-const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && state.chains.includes(chainOf(p))) : state.products);
+const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && !p.out && state.chains.includes(chainOf(p))) : state.products.filter((p) => !p.out));
 const tsChainPool = (chains) => state.all.filter((p) => chains.includes(chainOf(p)));
 // «Приємність» товару для вітрини (ті самі правила, що в scraper/chain-deals.js): смачні розділи, знижка ≈20–50%,
 // звичайна ціна покупки. 0 — у вітрину не беремо (алкоголь, хімія, гігієна, товари для дому й тварин…).
@@ -2654,9 +2697,9 @@ function skinProduct(p) {
   }
   if (MULTI_CHAIN && !p._view) skinWhere(p, prod);
   // «Поруч на полиці»: схожі товари тієї ж категорії — спершу зі знижкою, далі дешевші за одиницю.
-  // Лише ті, що є у вибраному місті: товари з ціною найближчого міста (from) сюди не беремо.
+  // Лише ті, що є у вибраному місті: товари з ціною найближчого міста (from) і «немає в наявності» (out) сюди не беремо.
   if (p.category && !p._view) {
-    const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img && !x.from);
+    const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img && !x.from && !x.out);
     const unit = p._per?.unit;
     const sim = [
       ...same.filter((x) => x.oldPrice && !dishonest(x)).sort((a, b) => discount(b) - discount(a)),
@@ -3369,15 +3412,16 @@ function renderHome() {
   // У «Цінику» мапи на головній немає — вона лишається на сторінці «Статистика».
   const map = SKIN || state.chain === 'thrash' || PHONE_NAV.matches ? '' : '<section class="panel home-map" id="homeMap"><div class="sk" style="height:320px;border-radius:12px"></div></section>';
   if (!tabs.length) {
-    app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}
+    app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}${PROMO_SLOT}
       ${offers || `<div class="empty"><b>😌</b>${d ? 'Сьогодні ціни не змінилися' : 'Змін поки немає'}<br><span class="note">Знайдіть товар через пошук угорі</span></div>${all}`}`;
     if (map) renderHomeMap($('#homeMap'));
     if (SKIN) bindSkinHero();
+    renderPromoStrip();
     return;
   }
   const stale = d.date !== state.meta.updated ? ` (останній збір у цьому місті — ${fmtDate(parseDate(state.meta.updated))})` : '';
   const changesLink = `<a class="home-all" href="#/today">Усі зміни <b>${tabs.reduce((n, t) => n + t[2].length, 0).toLocaleString('uk')}</b> →</a>`;
-  app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}
+  app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}${PROMO_SLOT}
     <div class="home-head"><div><h1 class="page-title">Що змінилося ${fmtDate(parseDate(d.date), false)}</h1>
       <p class="note today-sub">${esc(state.city.name)}: зміни порівняно з попереднім днем${stale}.</p></div>${changesLink}</div>
     ${tabs
@@ -3390,6 +3434,68 @@ function renderHome() {
       .join('')}${offers}`;
   if (map) renderHomeMap($('#homeMap'));
   if (SKIN) bindSkinHero();
+  renderPromoStrip();
+}
+
+// ---------- Акції АТБ (розділ «Акції» на atbmarket.com) ----------
+// data/promos.json (scraper/promos.js): які акції йдуть, до коли й які товари в них. Ціни й наявність — з каталогу
+// вибраного міста: показуємо лише те, що в ньому є зараз.
+let promosData;
+const loadPromos = () =>
+  (promosData ||= fetch('data/promos.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null));
+// Товари акції у вибраному місті: є в каталозі АТБ міста й у наявності; акція ще не скінчилась.
+const promoItems = (pr) => pr.ids.map((id) => state.byId.get(id)).filter((p) => p && chainOf(p) === 'atb' && !p.from && !p.out);
+const promoLive = (pr, date) => !pr.until || pr.until >= date;
+const promoUntil = (pr) => (pr.until ? `до ${fmtDate(parseDate(pr.until), false)}` : '');
+const PROMO_SLOT = '<section class="home-block promo-strip" id="promoStrip" hidden></section>';
+async function renderPromoStrip() {
+  const el = $('#promoStrip');
+  if (!el || state.chain !== 'atb') return;
+  const d = await loadPromos();
+  if (!el.isConnected || !d) return;
+  const today = new Date().toLocaleDateString('sv');
+  const list = d.promos.filter((pr) => promoLive(pr, today)).map((pr) => [pr, promoItems(pr).length]).filter(([, n]) => n);
+  if (!list.length) return;
+  el.innerHTML = `<div class="section-head"><h2>Акції АТБ <small>${list.length}</small></h2><a href="#/promo">Усі акції →</a></div>
+    <div class="promo-row">${list.map(([pr, n]) => promoTile(pr, n)).join('')}</div>`;
+  el.hidden = false;
+}
+const promoTile = (pr, n) => `<a class="promo-tile" href="#/promo/${esc(pr.slug)}">
+    ${pr.img ? `<img src="${esc(pr.img)}" alt="" loading="lazy">` : ''}
+    <span class="promo-tile__title">${esc(pr.title)}</span>
+    <span class="note">${n} ${plural(n, 'товар', 'товари', 'товарів')}${pr.until ? ` · ${promoUntil(pr)}` : ''}</span>
+  </a>`;
+async function renderPromos(slug) {
+  document.querySelector('.top').classList.add('is-product');
+  scrollTo(0, 0);
+  app.innerHTML = `${backLink()}<div class="sk" style="height:240px;border-radius:12px"></div>`;
+  const d = await loadPromos();
+  const today = new Date().toLocaleDateString('sv');
+  const live = (d?.promos || []).filter((pr) => promoLive(pr, today));
+  if (!slug) {
+    document.title = 'Акції АТБ — Жаба';
+    const list = live.map((pr) => [pr, promoItems(pr).length]).filter(([, n]) => n);
+    app.innerHTML = `${backLink()}<h1 class="page-title">Акції АТБ</h1>
+      <p class="note">Акції з розділу «Акції» atbmarket.com — лише товари, що зараз є в магазині АТБ у місті ${esc(state.city.name)}, з цінами цього міста.${d ? ` Перелік акцій за ${fmtDate(parseDate(d.date))}.` : ''}</p>
+      ${list.length ? `<div class="promo-grid">${list.map(([pr, n]) => promoTile(pr, n)).join('')}</div>` : '<div class="empty"><b>🏷️</b>Зараз немає акцій із товарами в цьому місті</div>'}`;
+    return;
+  }
+  const pr = live.find((x) => x.slug === slug) || d?.promos.find((x) => x.slug === slug);
+  if (!pr) {
+    app.innerHTML = `${backLink()}<p class="status">Такої акції немає — можливо, вона вже скінчилась. <a href="#/promo">Усі акції</a></p>`;
+    return;
+  }
+  document.title = `${pr.title} — акції АТБ — Жаба`;
+  const items = promoItems(pr).sort((a, b) => (b.oldPrice ? discount(b) : 0) - (a.oldPrice ? discount(a) : 0) || a.name.localeCompare(b.name, 'uk'));
+  const ended = !promoLive(pr, today);
+  app.innerHTML = `${backLink()}
+    <div class="promo-head">${pr.img ? `<img src="${esc(pr.img)}" alt="">` : ''}<div>
+      <h1 class="page-title">${esc(pr.title)}</h1>
+      <p class="note">${ended ? `Акція скінчилась ${fmtDate(parseDate(pr.until), false)}.` : pr.until ? `Діє ${promoUntil(pr)} включно.` : ''} ${items.length} ${plural(items.length, 'товар', 'товари', 'товарів')} у магазині АТБ у місті ${esc(state.city.name)}. <a href="https://www.atbmarket.com/promo/${esc(pr.slug)}" target="_blank" rel="noopener">Відкрити на atbmarket.com ↗</a></p>
+    </div></div>
+    ${items.length ? `<div class="grid">${items.map((p) => card(p)).join('')}</div>` : '<div class="empty"><b>🏷️</b>У цьому місті товарів цієї акції зараз немає</div>'}`;
 }
 
 function renderToday(tab) {
@@ -3703,7 +3809,9 @@ async function renderProduct(id, slug) {
             ? `<p class="elsewhere-box">Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>.${state.byId.has(id) ? ` <a href="#/p/${id}">Показати для міста ${esc(state.city.name)}</a>` : ''}</p>`
             : p.from
               ? `<p class="elsewhere-box">Цього товару немає в магазині АТБ у місті ${esc(state.city.name)}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, де він є.</p>`
-              : chainOf(p) === 'thrash'
+              : p.out
+                ? `<p class="elsewhere-box"><b>Немає в наявності</b> в магазині ${esc(CHAINS[chainOf(p)] || 'АТБ')} у місті ${esc(state.city.name)}${/^\d{4}-\d\d-\d\d$/.test(p.out) ? ` з ${fmtDate(parseDate(p.out), false)}` : ''}. Ціна — остання, яку показує магазин.</p>`
+                : chainOf(p) === 'thrash'
                 ? `<p class="elsewhere-box">Акція «Траш!»${p.until ? ` до ${fmtDate(parseDate(p.until), false)}` : ''}, у всіх магазинах мережі. Звичайних цін «Траш!» не публікує — є лише ціна до знижки.</p>`
                 : ''
         }
@@ -4001,7 +4109,7 @@ async function renderVs(el, p, other, onChange) {
   const seq = (el._vsSeq = (el._vsSeq || 0) + 1);
   const cats = await loadChainCats();
   if (seq !== el._vsSeq) return;
-  const pool = state.all.filter((x) => chainOf(x) === other && !x.from);
+  const pool = state.all.filter((x) => chainOf(x) === other && !x.from && !x.out);
   const ranked = pool
     .map((x) => [x, matchScore(p, x)])
     .filter(([, sc]) => sc >= MATCH_SHOW)
@@ -4193,7 +4301,7 @@ function chainItems(chain) {
     itemsLen = state.all.length;
     items = new Map();
   }
-  if (!items.has(chain)) items.set(chain, (chain === 'thrash' ? state.thrash : state.all).filter((x) => chainOf(x) === chain && !x.from));
+  if (!items.has(chain)) items.set(chain, (chain === 'thrash' ? state.thrash : state.all).filter((x) => chainOf(x) === chain && !x.from && !x.out));
   return items.get(chain);
 }
 function peerOf(p, chain) {
@@ -4749,7 +4857,7 @@ let favFromBack = '#/';
 const backLink = (to = backTo) => {
   const p = to.startsWith('#/p/') && state.byId.get(parseInt(to.slice(4), 10));
   const name = p && (p.name.length > 40 ? `${p.name.slice(0, 38).trim()}…` : p.name);
-  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
+  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/promo' ? 'Акції АТБ' : to.startsWith('#/promo/') ? 'Акція' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
   return `<a class="back" href="${esc(to)}">← ${esc(label)}</a>`;
 };
 
@@ -4808,6 +4916,7 @@ function route(e) {
   if (onFavs) $('#favLink').setAttribute('aria-current', 'page');
   else $('#favLink').removeAttribute('aria-current');
   const today = location.hash.match(/^#\/today(?:\/(\w+))?/);
+  const promo = location.hash.match(/^#\/promo(?:\/([\w-]+))?$/);
   trackView(m);
   const render = () => {
     // Помилка всередині startViewTransition не дійде до жодного обробника — сторінка лишилася б із заглушками.
@@ -4824,6 +4933,7 @@ function route(e) {
         renderCart();
       }
       else if (today) renderToday(today[1]);
+      else if (promo) renderPromos(promo[1]);
       else renderList();
     } catch (err) {
       console.error(err);
