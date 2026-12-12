@@ -7,10 +7,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../site');
-const DATA = path.join(SITE, 'data');
+// Дані — з site/data; коли їх у репозиторії немає (переїхали в Cloudflare R2), deploy.yml задає SEO_DATA_URL —
+// тоді потрібні файли завантажуються звідти в тимчасову теку (у публікацію сайту вони не потрапляють).
+const REMOTE = process.env.SEO_DATA_URL?.replace(/\/+$/, '');
+const DATA = REMOTE ? path.join(os.tmpdir(), 'zhaba-seo-data') : path.join(SITE, 'data');
 const ORIGIN = 'https://zhaba.in.ua';
 const HOME = 'kyiv'; // місто «за замовчуванням» для ціни й історії на сторінці
 const read = (f, def) => {
@@ -33,6 +37,33 @@ const slugify = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+async function fetchMissing(files) {
+  if (!REMOTE) return;
+  const todo = files.filter((f) => !fs.existsSync(path.join(DATA, f)));
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: 16 }, async () => {
+      while (i < todo.length) {
+        const f = todo[i++];
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            const r = await fetch(`${REMOTE}/${f}`);
+            if (r.status === 404) break; // немає файлу — read() поверне значення за замовчуванням
+            if (!r.ok) throw new Error(`${f}: ${r.status}`);
+            fs.mkdirSync(path.dirname(path.join(DATA, f)), { recursive: true });
+            fs.writeFileSync(path.join(DATA, f), Buffer.from(await r.arrayBuffer()));
+            break;
+          } catch (err) {
+            if (attempt === 3) throw err;
+            await new Promise((res) => setTimeout(res, 1000 * attempt));
+          }
+        }
+      }
+    }),
+  );
+}
+await fetchMissing(['catalog.json', 'cities.json', ...Array.from({ length: 100 }, (_, i) => `compare/${shard(i)}.json`)]);
+
 const catalog = read('catalog.json', {});
 const cities = read('cities.json', []);
 const cityName = Object.fromEntries(cities.map((c) => [c.slug, c.name]));
@@ -41,6 +72,16 @@ const updated = cities.map((c) => c.updated).filter(Boolean).sort().at(-1) || ne
 
 const compare = {};
 for (let i = 0; i < 100; i++) Object.assign(compare, read(`compare/${shard(i)}.json`, {}));
+// Історія цін — лише міст, які покажуть сторінки (та сама «домашня» логіка, що й нижче).
+if (REMOTE) {
+  const need = new Set();
+  for (const [id, all] of Object.entries(compare)) {
+    if (!catalog[id]) continue;
+    const home = all[HOME] ? HOME : Object.keys(all).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0];
+    need.add(`cities/${home}/history/${shard(+id)}.json`);
+  }
+  await fetchMissing([...need]);
+}
 const histCache = new Map();
 const history = (city, id) => {
   const key = `${city}/${shard(id)}`;

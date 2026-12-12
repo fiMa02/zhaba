@@ -3,6 +3,10 @@ const V = 144; // збільшувати разом із ?v= в index.html пр�
 const CACHE = `pricetrail-v${V}`;
 // Обране (копія з localStorage сторінки) і вже надіслані сповіщення — не видаляються при оновленні.
 const STATE = 'pricetrail-state';
+// Дані цін — те саме, що DATA_ORIGIN в app.js: порожньо — з цього сайту (data/), інакше — зі сховища R2.
+const DATA_ORIGIN = '';
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const DATA = DATA_ORIGIN && !LOCAL ? `${DATA_ORIGIN}/` : 'data/';
 const SHELL = ['./', 'index.html', `boot.js?v=${V}`, `style.css?v=${V}`, `app.js?v=${V}`, 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -17,7 +21,8 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Сторонні адреси не чіпаємо — крім сховища даних (для перегляду без інтернету).
+  if (e.request.method !== 'GET' || (url.origin !== location.origin && url.origin !== DATA_ORIGIN)) return;
   // no-cache: браузер звіряє файл із сервером (ETag), а не бере мовчки з HTTP-кешу (на GitHub Pages — до 10 хв).
   e.respondWith(
     fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' })
@@ -45,7 +50,7 @@ async function checkFavs() {
   const st = await caches.open(STATE);
   const saved = await st.match('state/favs').then((r) => r?.json());
   if (!saved?.city || !saved.favs || !Object.keys(saved.favs).length) return;
-  const load = (file) => fetch(`data/cities/${saved.city}/${file}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : []));
+  const load = (file) => fetch(`${DATA}cities/${saved.city}/${file}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : []));
   // extra.json — товари, яких у місті немає, з цінами найближчого міста.
   const [own, extra] = await Promise.all([load('products.json'), load('extra.json').catch(() => [])]);
   const byId = new Map(extra.concat(own).map((p) => [p.id, p]));
