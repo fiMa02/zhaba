@@ -590,8 +590,8 @@ function renderPrivacy() {
 // з ним можна лише ДОДАТИ повідомлення, прочитати їх не можна (так налаштовано в самій базі, RLS).
 // Читає їх лише функція feedback_list, яка приймає окремий ключ читання; у базі лежить тільки його SHA-256,
 // а сам ключ власник вводить на сторінці #/dev/feedback — він зберігається лише в його браузері.
-const FB_URL = ''; // напр. https://abcdefgh.supabase.co
-const FB_KEY = ''; // Project Settings → API Keys → publishable (sb_publishable_…) або legacy anon
+const FB_URL = 'https://laohqhjcucglztboxjby.supabase.co'; // напр. https://abcdefgh.supabase.co
+const FB_KEY = 'sb_publishable_cE-a3Dwp0bu5ZsNBr_m1Mg_EZYTIfN3'; // Project Settings → API Keys → publishable (sb_publishable_…) або legacy anon
 const FB_READ = 'fbKey';
 const FB_WAIT = 60e3; // не частіше одного повідомлення на хвилину з одного браузера
 async function fbApi(path, body) {
