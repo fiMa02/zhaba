@@ -64,7 +64,8 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Масштаб на телефоні фіксований: без щипка й подвійного дотику (горизонтальна/вертикальна прокрутка лишається). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: pan-x pan-y; }
 body {
   margin: 0;
   background: var(--bg);
@@ -346,33 +347,6 @@ select {
 }
 .card--missing { opacity: .6; }
 .card--missing .card__body { gap: 4px; }
-/* Рекламна плитка — розміром з картку товару, з чіткою позначкою «Реклама» */
-.ad { position: relative; border: 1px dashed var(--line); box-shadow: none; }
-@media (hover: hover) { .card.ad:hover { transform: none; box-shadow: none; } }
-.ad__mark {
-  position: absolute; top: 12px; left: 12px; z-index: 1;
-  background: var(--surface); color: var(--muted); border: 1px solid var(--line);
-  border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; letter-spacing: .02em;
-}
-.ad__media {
-  margin: 6px 6px 0; border-radius: calc(var(--r-lg) - 6px); aspect-ratio: 1;
-  display: grid; place-items: center; font-size: 56px;
-  background: linear-gradient(135deg, var(--accent-soft), var(--surface-2));
-}
-.ad__title { font-weight: 700; line-height: 1.3; }
-/* Телефон: банер на весь ряд, заввишки як картка (висоту ставить JS) */
-.ad--wide { grid-column: 1 / -1; }
-.ad--wide .ad__media { aspect-ratio: auto; flex: 1; min-height: 0; font-size: 72px; }
-.ad--wide .card__body { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; }
-.ad--wide .ad__title { flex: 1 1 60%; font-size: 16px; }
-.ad--wide .note { order: 3; flex-basis: 100%; }
-.ad--wide .ad__btn { margin-top: 0; align-self: center; }
-.ad__btn {
-  margin-top: auto; align-self: flex-start;
-  background: var(--accent); color: var(--accent-ink); border-radius: 999px;
-  padding: 7px 14px; font-size: 13px; font-weight: 600;
-}
-
 /* Ціна при оплаті карткою АТБ */
 .atbcard {
   display: inline-flex; align-items: center; gap: 5px; width: fit-content;
@@ -935,7 +909,7 @@ html.is-welcome { overflow: hidden; }
 .welcome__scroll { overflow-y: auto; overscroll-behavior: contain; padding: 28px 28px 4px; }
 .welcome__close {
   position: absolute; top: 12px; right: 12px; z-index: 1; width: 36px; height: 36px; display: grid; place-items: center;
-  border: 0; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); cursor: pointer;
+  padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); cursor: pointer;
 }
 .welcome__close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .welcome__hero { text-align: center; padding: 0 24px; }
@@ -1062,3 +1036,31 @@ html.is-welcome { overflow: hidden; }
 .ny__list b { display: grid; justify-items: end; }
 .ny__tag { font-size: 11px; font-weight: 700; color: color-mix(in oklab, #7b3fd1 80%, var(--ink)); }
 .ny__tag--card { color: var(--good); }
+
+/* ---------- Статистика сайту для власника (#/dev/stats) ---------- */
+.ds-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.ds-ext { margin-left: auto; font-size: 13px; color: var(--muted); }
+.ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.ds-tile { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 2px; }
+.ds-tile b { font-size: 28px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ds-tile span { color: var(--muted); font-size: 13px; }
+.ds-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 16px; }
+.ds-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ds-list li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto; gap: 10px; align-items: center; font-size: 13.5px; }
+.ds-list__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-list__name small { color: var(--muted); margin-left: 6px; }
+.ds-list__name a { color: inherit; }
+.ds-list__bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.ds-list__bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.ds-list b { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2.5em; text-align: right; }
+.panel:has(> .ds-chart) { position: relative; }
+.ds-chart { display: block; width: 100%; height: 180px; overflow: visible; }
+.ds-chart__base { stroke: var(--line); stroke-width: 1; }
+.ds-chart__hit { fill: transparent; }
+.ds-chart__bar { fill: var(--accent); opacity: .85; }
+.ds-chart__col.is-on .ds-chart__bar { opacity: 1; }
+.ds-chart__lbl { fill: var(--muted); font-size: 11px; }
+.ds-tip { position: absolute; top: 48px; background: var(--ink); color: var(--surface); font-size: 12px; padding: 4px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+.ds-key__form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.ds-key__form input { flex: 1; min-width: 220px; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.ds-forget { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
