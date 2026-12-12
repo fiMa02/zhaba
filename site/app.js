@@ -541,7 +541,8 @@ function renderPrivacy() {
         '<b>GitHub Pages</b> — хостинг сайту й даних про ціни (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
         '<b>Google Fonts</b> — шрифти (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">політика Google</a>);',
         '<b>сайти магазинів</b> — звідти завантажуються фото товарів;',
-        '<b>GoatCounter</b> — анонімна статистика (див. нижче).',
+        '<b>GoatCounter</b> — анонімна статистика (див. нижче);',
+        '<b>Supabase</b> — лише якщо ви надсилаєте відгук через кнопку «Написати нам»: там зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали (<a href="https://supabase.com/privacy" target="_blank" rel="noopener">політика Supabase</a>). Їх читає лише власник сайту.',
       ])}
       <p>Рекламних мереж і cookies для стеження на сайті немає.</p>
     </section>
@@ -581,6 +582,162 @@ function renderPrivacy() {
     location.hash = '#/';
     location.reload();
   };
+}
+
+// ---------- Відгуки: кнопка в шапці → вікно з формою; читає власник на #/dev/feedback ----------
+// Повідомлення зберігаються в базі Supabase (таблиця feedback). Ключ нижче — публічний (publishable/anon):
+// з ним можна лише ДОДАТИ повідомлення, прочитати їх не можна (так налаштовано в самій базі, RLS).
+// Читає їх лише функція feedback_list, яка приймає окремий ключ читання; у базі лежить тільки його SHA-256,
+// а сам ключ власник вводить на сторінці #/dev/feedback — він зберігається лише в його браузері.
+const FB_URL = ''; // напр. https://abcdefgh.supabase.co
+const FB_KEY = ''; // Project Settings → API Keys → publishable (sb_publishable_…) або legacy anon
+const FB_READ = 'fbKey';
+const FB_WAIT = 60e3; // не частіше одного повідомлення на хвилину з одного браузера
+async function fbApi(path, body) {
+  if (!FB_URL || !FB_KEY) throw new Error('збереження відгуків ще не налаштоване');
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  let r;
+  try {
+    r = await fetch(`${FB_URL}/rest/v1/${path}`, {
+      method: 'POST',
+      headers: { apikey: FB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(body),
+      signal: ctl.signal,
+    });
+  } catch (err) {
+    throw new Error(err.name === 'AbortError' ? 'сервер не відповів' : "немає зв'язку з сервером");
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw Object.assign(new Error(e.message || `сервер відповів ${r.status}`), { auth: /bad key/.test(e.message || '') });
+  }
+  // Додавання (return=minimal) відповідає порожнім 201 — тоді null.
+  const text = await r.text();
+  return text ? JSON.parse(text) : null;
+}
+function openFeedback() {
+  let dlg = $('#fbDlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog');
+    dlg.id = 'fbDlg';
+    dlg.className = 'fb';
+    dlg.setAttribute('aria-labelledby', 'fbTitle');
+    document.body.append(dlg);
+    // Клік по затемненню довкола вікна — закрити.
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg || e.target.closest('.fb__close')) dlg.close();
+    });
+  }
+  dlg.innerHTML = `<form class="fb__box" novalidate>
+      <button type="button" class="fb__close" aria-label="Закрити"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <h2 id="fbTitle">Написати нам</h2>
+      <p class="note">Помітили помилку в ціні, бракує товару чи міста, є ідея? Напишіть — читаємо все.</p>
+      <label class="fb__field"><span>Ім'я <small>(необов'язково)</small></span><input name="name" maxlength="60" autocomplete="given-name"></label>
+      <label class="fb__field"><span>Повідомлення</span><textarea name="message" rows="5" maxlength="2000" required></textarea></label>
+      <label class="fb__hp" aria-hidden="true">Сайт <input name="website" tabindex="-1" autocomplete="off"></label>
+      <p class="fb__err" role="alert" hidden></p>
+      <div class="fb__foot"><span class="note">Не пишіть сюди телефон чи інші особисті дані.</span><button type="submit" class="btn btn--primary">Надіслати</button></div>
+    </form>`;
+  const form = dlg.querySelector('form');
+  const err = dlg.querySelector('.fb__err');
+  const fail = (text) => {
+    err.textContent = text;
+    err.hidden = false;
+  };
+  form.name.value = store.get('fbName') || '';
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const name = form.name.value.trim().slice(0, 60);
+    const message = form.message.value.trim().slice(0, 2000);
+    if (message.length < 2) return fail('Напишіть, будь ласка, повідомлення.'), form.message.focus();
+    if (form.website.value) return dlg.close(); // поле-пастка: його заповнюють лише боти
+    if (Date.now() - +(store.get('fbSent') || 0) < FB_WAIT) return fail('Ви щойно надсилали повідомлення. Спробуйте за хвилину.');
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    btn.textContent = 'Надсилаємо…';
+    try {
+      await fbApi('feedback', {
+        name: name || null,
+        message,
+        page: location.hash.slice(0, 200) || '#/',
+        city: (state.city?.name || '').slice(0, 60) || null,
+        site: MULTI_CHAIN ? 'test' : 'main',
+      });
+      store.set('fbSent', String(Date.now()));
+      store.set('fbName', name);
+      form.innerHTML = `<button type="button" class="fb__close" aria-label="Закрити"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <div class="fb__done"><h2 id="fbTitle">Дякуємо!</h2><p>Повідомлення надіслано. Жаба вже читає.</p><button type="button" class="btn btn--primary fb__close">Закрити</button></div>`;
+      track('feature/feedback', 'Надіслали відгук');
+    } catch (x) {
+      btn.disabled = false;
+      btn.textContent = 'Надіслати';
+      fail(`Не вдалося надіслати: ${x.message}. Спробуйте ще раз.`);
+    }
+  };
+  dlg.showModal();
+  (form.name.value ? form.message : form.name).focus();
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#fbLink')) {
+    e.preventDefault();
+    openFeedback();
+  }
+});
+
+// Сторінка власника: усі відгуки, найновіші вгорі.
+function renderDevFeedback() {
+  document.querySelector('.top').classList.add('is-product');
+  document.title = 'Відгуки — Жаба';
+  if (!DEV) {
+    app.innerHTML = '<p class="status">Сторінка доступна лише з панеллю розробника.</p>';
+    return;
+  }
+  app.innerHTML = `${backLink()}<h1 class="page-title">Відгуки</h1>
+    <div class="ds-bar"><span class="ds-ext"><span class="note" id="fbWhen"></span><button type="button" class="ds-refresh" id="fbRefresh">↻ Оновити</button></span></div>
+    <div id="fbBody"><div class="sk" style="height:160px;border-radius:12px;margin-top:16px"></div></div>`;
+  $('#fbRefresh').onclick = () => renderDevFeedback();
+  const body = $('#fbBody');
+  const askKey = (msg) => {
+    body.innerHTML = `<section class="panel ds-key">
+        <div class="panel__head"><h2>Ключ читання відгуків</h2></div>
+        ${msg ? `<p class="warn-box"><b>⚠</b><span>${esc(msg)}</span></p>` : ''}
+        <p>Введіть ключ читання (він у файлі dev-link.txt на домашньому комп'ютері). Ключ збережеться тільки в цьому браузері.</p>
+        <form class="ds-key__form"><input type="password" id="fbKeyIn" placeholder="Ключ читання" autocomplete="off" required><button type="submit" class="btn btn--primary">Зберегти</button></form>
+      </section>`;
+    body.querySelector('form').onsubmit = (e) => {
+      e.preventDefault();
+      store.set(FB_READ, $('#fbKeyIn').value.trim());
+      renderDevFeedback();
+    };
+  };
+  const key = store.get(FB_READ);
+  if (!key) return askKey();
+  fbApi('rpc/feedback_list', { key })
+    .then((rows) => {
+      const when = $('#fbWhen');
+      if (when) when.textContent = `дані на ${new Date().toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}`;
+      if (!rows || !rows.length) {
+        body.innerHTML = '<p class="status">Відгуків поки немає.</p>';
+        return;
+      }
+      body.innerHTML = `<p class="note">Усього: ${rows.length}</p><ul class="fb-list">${rows
+        .map((r) => {
+          const at = new Date(r.created_at).toLocaleString('uk', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+          const meta = [r.city, r.site === 'test' ? 'усі мережі (/test/)' : '', r.page && r.page !== '#/' ? r.page : ''].filter(Boolean).map(esc).join(' · ');
+          return `<li class="fb-item"><div class="fb-item__head"><b>${r.name ? esc(r.name) : 'Без імені'}</b><time>${at}</time></div>
+            <p class="fb-item__msg">${esc(r.message)}</p>${meta ? `<div class="note">${meta}</div>` : ''}</li>`;
+        })
+        .join('')}</ul>`;
+    })
+    .catch((err) => {
+      if (err.auth) return askKey('Ключ не підходить. Введіть інший.');
+      body.innerHTML = `<p class="status">Не вдалося отримати відгуки: ${esc(err.message)}.<br><button type="button" id="fbRetry">Спробувати ще</button></p>`;
+      $('#fbRetry').onclick = () => renderDevFeedback();
+    });
 }
 
 // ---------- Статистика сайту для власника (#/dev/stats, лише з панеллю розробника) ----------
@@ -2116,7 +2273,7 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback">Відгуки</a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
@@ -4842,7 +4999,7 @@ let favFromBack = '#/';
 const backLink = (to = backTo) => {
   const p = to.startsWith('#/p/') && state.byId.get(parseInt(to.slice(4), 10));
   const name = p && (p.name.length > 40 ? `${p.name.slice(0, 38).trim()}…` : p.name);
-  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/promo' ? 'Акції АТБ' : to.startsWith('#/promo/') ? 'Акція' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
+  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/dev/feedback' ? 'Відгуки' : to === '#/promo' ? 'Акції АТБ' : to.startsWith('#/promo/') ? 'Акція' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
   return `<a class="back" href="${esc(to)}">← ${esc(label)}</a>`;
 };
 
@@ -4912,6 +5069,7 @@ function route(e) {
       else if (onSettings) renderSettings();
       else if (location.hash === '#/privacy') renderPrivacy();
       else if (location.hash === '#/dev/stats') renderDevStats();
+      else if (location.hash === '#/dev/feedback') renderDevFeedback();
       else if (onStats) renderStatsPage();
       else if (onCart) {
         scrollTo(0, 0);

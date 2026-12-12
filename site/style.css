@@ -1084,3 +1084,31 @@ html.is-welcome { overflow: hidden; }
 .promo-head img { width: min(260px, 40%); aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
 .promo-head .page-title { margin: 0 0 4px; }
 @media (max-width: 600px) { .promo-head { flex-direction: column; align-items: stretch; } .promo-head img { width: 100%; } }
+
+/* Відгуки: кнопка «Написати нам» у шапці, вікно з формою і список для власника (#/dev/feedback) */
+#fbLink svg { fill: none; }
+.fb { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: var(--r-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-hover); }
+.fb::backdrop { background: rgba(18, 21, 28, .45); backdrop-filter: blur(2px); }
+.fb__box { position: relative; display: grid; gap: 14px; padding: 24px; }
+.fb__box h2 { margin: 0; padding-right: 40px; font-size: 22px; }
+.fb__box > .note { margin: -6px 0 0; }
+.fb__close { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 999px; }
+.fb__close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.fb__done .fb__close { position: static; width: auto; height: auto; padding: 10px 18px; }
+.fb__field { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.fb__field small { font-weight: 400; color: var(--muted); }
+.fb__field input, .fb__field textarea { font: inherit; font-weight: 400; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; resize: vertical; }
+.fb__field input:focus, .fb__field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fb__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.fb__err { margin: 0; color: var(--sale); font-size: 14px; }
+.fb__err[hidden] { display: none; }
+.fb__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fb__foot .note { margin: 0; font-size: 13px; }
+.fb__done { display: grid; gap: 10px; justify-items: start; }
+.fb__done p { margin: 0; }
+.fb-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.fb-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; }
+.fb-item__head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fb-item__head time { color: var(--muted); font-size: 13px; }
+.fb-item__msg { margin: 8px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-item .note { font-size: 13px; }
