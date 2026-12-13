@@ -2217,7 +2217,7 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback">Відгуки</a>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback">Відгуки</a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
@@ -2225,6 +2225,14 @@ if (DEV) {
     if (e.target.closest('[data-ts-welcome]')) openWelcome();
     if (e.target.closest('[data-ts-theme]')) setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
     if (e.target.closest('[data-ts-frog]')) tsFrogTrip(true);
+    // Підтвердження віку: увімкнути / скинути, щоб перевірити, як сайт виглядає для нового відвідувача.
+    const age = e.target.closest('[data-ts-age]');
+    if (age) {
+      store.set('age18', ageOk() ? '' : '1');
+      document.documentElement.classList.toggle('age-ok', ageOk());
+      age.textContent = `18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}`;
+      route();
+    }
   });
   document.querySelector('.top').prepend(bar);
 }
