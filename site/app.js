@@ -5360,7 +5360,8 @@ function openWelcome() {
 }
 // Вітальне вікно відкривається з панелі розробника (?dev=<пароль>) — кнопки в шапці немає.
 
-app.innerHTML = skeleton();
+// На сторінці товару для пошуковиків (/p/<id>/) у #app уже є текст про товар — лишаємо його, поки не намалюється сама сторінка.
+if (!app.querySelector('.seo')) app.innerHTML = skeleton();
 loadCities()
   .then(loadData)
   .then(() => {

@@ -1147,3 +1147,26 @@ html:not(.age-ok) .ts-sug__item.card--18 > :is(img, span, b) { filter: blur(6px)
 html:not(.age-ok) .promo-tile.card--18 > :is(img, span:not(.age-badge)) { filter: blur(10px); user-select: none; }
 html:not(.age-ok) .promo-tile.card--18 .age-badge { left: 50%; top: 32%; bottom: auto; transform: translate(-50%, -50%); font-size: 15px; padding: 8px 12px; }
 .promo-tile .age-badge { left: 18px; bottom: auto; top: 18px; }
+
+/* Сторінка товару для пошуковиків (/p/<id>/, .github/seo/build.mjs): текст про товар у #app, поки вантажиться сайт */
+.seo { padding: 12px 0 24px; }
+.seo h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; }
+.seo h2 { font-size: 18px; margin: 24px 0 10px; }
+.seo-crumbs { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+.seo-product { display: grid; grid-template-columns: 200px 1fr; gap: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; }
+.seo-product__img { width: 200px; height: 200px; object-fit: contain; background: #fff; border-radius: 12px; }
+.seo-meta { color: var(--muted); margin: 0 0 10px; }
+.seo-price { font-size: 28px; font-weight: 700; margin: 0 0 12px; }
+.seo-price small { font-size: 14px; font-weight: 400; color: var(--muted); }
+.seo-price s { font-size: 17px; color: var(--muted); font-weight: 400; }
+.seo-sale { color: var(--sale); }
+.seo-box { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); margin: 0 0 14px; }
+.seo-spark { width: 100%; height: 120px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seo-spark path { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.seo-facts { padding-left: 20px; }
+.seo-cities { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seo-cities li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); }
+.seo-cities li:first-child { border-top: 0; }
+@media (max-width: 600px) { .seo-product { grid-template-columns: 1fr; } .seo-product__img { width: 100%; height: 220px; } }
+/* Алкоголь: до підтвердження віку текст розмитий (далі сайт сам покаже запит віку) */
+html:not(.age-ok) .seo[data-adult] { filter: blur(8px); user-select: none; }

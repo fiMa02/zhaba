@@ -1,6 +1,8 @@
 // Статичні сторінки для пошуковиків: сайт — односторінковий (#/p/<id>), а адреси з # Google не індексує.
-// Тут для кожного товару АТБ будується звичайна сторінка site/p/<id>/ (назва, ціна в Києві й по містах, історія,
-// перевірка акції) з кнопкою «Відкрити графік» → /#/p/<id>; плюс каталог розділів site/catalog/, sitemap.xml.
+// Тут для кожного товару АТБ будується сторінка site/p/<id>/ — це сам сайт (index.html з тими самими скриптами), у якому
+// замість порожнього <main id="app"> уже є текст про товар (назва, ціна в Києві й по містах, історія, перевірка акції):
+// його бачать пошуковики, а людина — поки вантажиться сайт; далі boot.js міняє адресу на /#/p/<id> (без переходу),
+// і сайт показує повноцінну сторінку товару. Плюс каталог розділів site/catalog/ і sitemap.xml.
 // Запускається під час публікації (.github/workflows/deploy.yml) з даних у site/data; у git результат не зберігається.
 //
 //   node .github/seo/build.mjs   — локально, щоб переглянути (npm run serve → /p/<id>/)
@@ -144,6 +146,29 @@ const CSP = [
 ].join('; ');
 
 const AGE_GATE = `<div class="age" id="age" hidden><div class="age__box"><b class="age__mark">18+</b><h2>Вам уже є 18 років?</h2><p>Тут ціни на алкоголь — їх показуємо лише повнолітнім.</p><p><button type="button" class="btn">Так, мені вже є 18</button> <a class="btn btn--ghost" href="/">Ні</a></p></div></div>`;
+// Сторінка товару = index.html сайту: <base href="/"> (усі відносні адреси — від кореня), свої заголовок, опис, canonical
+// і картинка для прев'ю, а в <main id="app"> — готовий текст. Скрипти — ті самі, що на головній (політика безпеки та сама).
+const INDEX = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
+function appPage({ title, desc, canon, body, og }) {
+  let h = INDEX;
+  const sub = (re, to) => {
+    if (!re.test(h)) throw new Error(`index.html: не знайдено ${re}`);
+    h = h.replace(re, to);
+  };
+  sub(/<meta charset="utf-8">/, '<meta charset="utf-8">\n  <base href="/">');
+  sub(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
+  sub(/(<meta name="description" content=")[^"]*/, `$1${esc(desc)}`);
+  sub(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`);
+  sub(/(<meta property="og:description" content=")[^"]*/, `$1${esc(desc)}`);
+  sub(/(<meta property="og:url" content=")[^"]*/, `$1${ORIGIN}${canon}`);
+  sub(/(<meta property="og:image" content=")[^"]*/, `$1${esc(og)}`);
+  sub(/\s*<meta property="og:image:width"[^>]*>\s*<meta property="og:image:height"[^>]*>/, '');
+  sub(/(<meta name="twitter:card" content=")[^"]*/, '$1summary');
+  sub(/(<link rel="canonical" href=")[^"]*/, `$1${ORIGIN}${canon}`);
+  sub(/<main class="wrap" id="app"><\/main>/, `<main class="wrap" id="app">${body}</main>`);
+  return h;
+}
+
 const page = ({ title, desc, canon, body, og, adult }) => `<!doctype html>
 <html lang="uk">
 <head>
@@ -227,22 +252,25 @@ for (const [idStr, c] of Object.entries(catalog)) {
     .slice(0, 12)
     .map((p) => `<li><a href="/#/p/${id}/${p.slug}">${esc(cityName[p.slug] || p.slug)}</a><b>${grn(p.price)}</b></li>`)
     .join('');
-  const body = `<nav class="crumbs"><a href="/catalog/">Усі товари</a> › <a href="/catalog/${slugify(g)}/">${esc(g)}</a></nav>
-<article class="product">
-<img class="product__img" src="${esc(c.img)}" alt="${esc(c.name)}" width="200" height="200">
+  // Класи — з префіксом seo-, щоб не змішатися зі стилями самого сайту (style.css: .seo-…).
+  const body = `<div class="seo"${c.group === 'Алкоголь' ? ' data-adult' : ''}>
+<nav class="seo-crumbs"><a href="/catalog/">Усі товари</a> › <a href="/catalog/${slugify(g)}/">${esc(g)}</a></nav>
+<article class="seo-product">
+<img class="seo-product__img" src="${esc(c.img)}" alt="${esc(c.name)}" width="200" height="200">
 <div>
 <h1>${esc(c.name)}</h1>
-<p class="meta">${[c.brand, c.category].filter(Boolean).map(esc).join(' · ')}</p>
-<p class="price"><span class="${home.old ? 'sale' : ''}">${grn(home.price)}</span>${home.old ? ` <s>${grn(home.old)}</s>` : ''} <small>за ${esc(c.unit)} ${where}</small></p>
-${verdict}
+<p class="seo-meta">${[c.brand, c.category].filter(Boolean).map(esc).join(' · ')}</p>
+<p class="seo-price"><span class="${home.old ? 'seo-sale' : ''}">${grn(home.price)}</span>${home.old ? ` <s>${grn(home.old)}</s>` : ''} <small>за ${esc(c.unit)} ${where}</small></p>
+${verdict.replace(/class="box( box--(\w+))?"/, (m, _, k) => `class="seo-box${k ? ` seo-box--${k}` : ''}"`)}
 ${c.group === 'Алкоголь' ? `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>` : ''}
-<a class="btn" href="/#/p/${id}">Відкрити графік і стежити за ціною</a>
+<a class="btn btn--primary" href="/#/p/${id}">Відкрити графік і стежити за ціною</a>
 </div>
 </article>
-${sparkline(hist) ? `<section><h2>Як змінювалась ціна ${where}</h2>${sparkline(hist)}</section>` : ''}
-${facts.length ? `<ul class="facts">${facts.join('')}</ul>` : ''}
-${prices.length > 1 ? `<section><h2>Де найдешевше</h2><ol class="cities">${rows}</ol>${prices.length > 12 ? `<p class="note">Ще ${prices.length - 12} міст — <a href="/#/p/${id}">на мапі на сторінці товару</a>.</p>` : ''}</section>` : ''}`;
-  writePage(`p/${id}`, page({ title, desc, canon: `/p/${id}/`, body, og: c.img, adult: c.group === 'Алкоголь' }));
+${sparkline(hist) ? `<section class="seo-sec"><h2>Як змінювалась ціна ${where}</h2>${sparkline(hist).replace('class="spark"', 'class="seo-spark"')}</section>` : ''}
+${facts.length ? `<ul class="seo-facts">${facts.join('')}</ul>` : ''}
+${prices.length > 1 ? `<section class="seo-sec"><h2>Де найдешевше</h2><ol class="seo-cities">${rows}</ol>${prices.length > 12 ? `<p class="note">Ще ${prices.length - 12} міст — <a href="/#/p/${id}">на мапі на сторінці товару</a>.</p>` : ''}</section>` : ''}
+</div>`;
+  writePage(`p/${id}`, appPage({ title, desc, canon: `/p/${id}/`, body, og: c.img }));
   urls.push(`${ORIGIN}/p/${id}/`);
   n++;
 }

@@ -1,6 +1,14 @@
 // Те, що має виконатися до першого малювання сторінки. Окремим файлом, а не вбудованим <script>, — щоб політика безпеки
 // (Content-Security-Policy в index.html) могла заборонити будь-які вбудовані скрипти.
 
+// Сторінка товару для пошуковиків (/p/<id>/, будує .github/seo/build.mjs) — це той самий сайт із готовим текстом про товар.
+// Міняємо адресу на сайтову /#/p/<id> без переходу (history.replaceState, не переадресація — для Google сторінка лишається
+// сама собою), і app.js показує повноцінну сторінку товару. Так само відкриваються посилання «Поділитися» (/p/<id>/?go).
+(function () {
+  var m = location.pathname.match(/^\/p\/(\d+)\/?$/);
+  if (m) history.replaceState(null, '', '/#/p/' + m[1]);
+})();
+
 // Фіксований масштаб: iOS Safari ігнорує user-scalable=no, тож щипок гасимо вручну.
 ['gesturestart', 'gesturechange'].forEach(function (t) {
   document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
