@@ -1095,3 +1095,25 @@ html.is-welcome { overflow: hidden; }
 .fb-item__head > span { display: inline-flex; align-items: center; gap: 8px; }
 .fb-item__del { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 999px; font-size: 13px; color: var(--muted); }
 .fb-item__del:hover { color: var(--sale); border-color: var(--sale); }
+
+/* Товари 18+ (алкоголь, тютюн): до підтвердження віку плитка розмита, на ній — «18+» */
+.age-badge {
+  position: absolute; left: 8px; bottom: 8px; z-index: 2;
+  background: var(--surface); color: var(--ink-2); border: 1px solid var(--line);
+  font-size: 11px; font-weight: 700; line-height: 1; padding: 4px 7px; border-radius: 999px;
+}
+html:not(.age-ok) .card--18 :is(.card__img, .card__corner, .card__body) { filter: blur(10px); user-select: none; }
+html:not(.age-ok) .card--18 .age-badge {
+  left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%);
+  font-size: 15px; padding: 8px 12px; box-shadow: var(--shadow, 0 2px 8px rgba(0,0,0,.15));
+}
+.age-gate { max-width: 420px; margin: 32px auto; text-align: center; }
+.age-gate__mark {
+  display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  border: 3px solid var(--sale); color: var(--sale); font-size: 20px; font-weight: 800;
+}
+.age-gate h1 { font-size: 24px; margin: 14px 0 8px; }
+.age-gate p { color: var(--ink-2); line-height: 1.45; margin: 0 0 18px; }
+.age-gate__btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.age-note { color: var(--muted); font-size: 12.5px; line-height: 1.4; margin: 0 0 12px; }
+html:not(.age-ok) .ts-sug__item.card--18 > :is(img, span, b) { filter: blur(6px); }
