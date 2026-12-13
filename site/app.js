@@ -209,9 +209,9 @@ function trackSearch(q, n) {
   }, 2000);
 }
 
-// Дані цін: поки — з цього ж сайту (data/), після переїзду — зі сховища Cloudflare R2 (DATA_ORIGIN).
+// Дані цін — зі сховища Cloudflare R2 (DATA_ORIGIN, data.zhaba.in.ua); порожній DATA_ORIGIN — з цього ж сайту (data/).
 // На локальному перегляді — завжди локальні файли. Для /test/ deploy.yml і preview.mjs дописують «../» перед 'data/.
-const DATA_ORIGIN = '';
+const DATA_ORIGIN = 'https://data.zhaba.in.ua';
 const DATA = DATA_ORIGIN && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ? `${DATA_ORIGIN}/` : 'data/';
 const cityDir = () => `${DATA}cities/${state.city.slug}`;
 
