@@ -6,7 +6,6 @@
 // Запускається під час публікації (.github/workflows/deploy.yml) з даних у site/data; у git результат не зберігається.
 //
 //   node .github/seo/build.mjs   — локально, щоб переглянути (npm run serve → /p/<id>/)
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -122,34 +121,11 @@ function sparkline(hist) {
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Графік ціни"><path d="${d}"/></svg>`;
 }
 
-// Єдиний скрипт сторінки. Політика безпеки (CSP) дозволяє лише його — за хешем вмісту, тож хеш рахуємо з цього ж тексту.
-// Стоїть у <head>, щоб перехід у сайт (нижче) стався до показу сторінки.
-const STATS_JS = `
-// Посилання з кнопки «Поділитися» (/p/<id>/?go) — одразу на сторінку товару в самому сайті. Месенджери беруть прев'ю
-// з цієї сторінки без скриптів, а пошуковики заходять без ?go (адреси з sitemap.xml, canonical) — для них сторінка лишається.
-(function(){var m=location.pathname.match(/^\\/p\\/(\\d+)\\/?$/);if(m&&/[?&]go(=|&|$)/.test(location.search)){location.replace('/#/p/'+m[1]);window.__go=1}})();
-// Анонімний перегляд сторінки (GoatCounter) — як на основному сайті, з тими самими винятками.
-(function(){if(window.__go)return;try{if(localStorage.getItem('noStats')==='1'||localStorage.getItem('dev')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||location.hostname!=='zhaba.in.ua')return}catch(e){}
-var r=document.referrer.indexOf(location.origin)===0?'':document.referrer;
-new Image().src='https://fima02.goatcounter.com/count?'+new URLSearchParams({p:location.pathname,t:document.title.slice(0,120),r:r,s:screen.width,rnd:Math.random().toString(36).slice(2)})})();
-// Сторінки алкоголю: спершу запит віку (те саме запам'ятоване підтвердження, що й на сайті).
-document.addEventListener('DOMContentLoaded',function(){var g=document.getElementById('age');if(!g)return;var ok=false;try{ok=localStorage.getItem('age18')==='1'}catch(e){}if(ok)return;g.hidden=false;document.body.classList.add('age-lock');g.querySelector('button').onclick=function(){try{localStorage.setItem('age18','1')}catch(e){}g.hidden=true;document.body.classList.remove('age-lock')}});
-`;
-const CSP = [
-  "default-src 'self'",
-  `script-src 'sha256-${crypto.createHash('sha256').update(STATS_JS).digest('base64')}'`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
-
-const AGE_GATE = `<div class="age" id="age" hidden><div class="age__box"><b class="age__mark">18+</b><h2>Вам уже є 18 років?</h2><p>Тут ціни на алкоголь — їх показуємо лише повнолітнім.</p><p><button type="button" class="btn">Так, мені вже є 18</button> <a class="btn btn--ghost" href="/">Ні</a></p></div></div>`;
 // Сторінка товару = index.html сайту: <base href="/"> (усі відносні адреси — від кореня), свої заголовок, опис, canonical
 // і картинка для прев'ю, а в <main id="app"> — готовий текст. Скрипти — ті самі, що на головній (політика безпеки та сама).
 const INDEX = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
 function appPage({ title, desc, canon, body, og }) {
+  // og — картинка товару (квадратна, прев'ю «summary»); без неї лишається загальна og.png сайту.
   let h = INDEX;
   const sub = (re, to) => {
     if (!re.test(h)) throw new Error(`index.html: не знайдено ${re}`);
@@ -161,45 +137,15 @@ function appPage({ title, desc, canon, body, og }) {
   sub(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`);
   sub(/(<meta property="og:description" content=")[^"]*/, `$1${esc(desc)}`);
   sub(/(<meta property="og:url" content=")[^"]*/, `$1${ORIGIN}${canon}`);
-  sub(/(<meta property="og:image" content=")[^"]*/, `$1${esc(og)}`);
-  sub(/\s*<meta property="og:image:width"[^>]*>\s*<meta property="og:image:height"[^>]*>/, '');
-  sub(/(<meta name="twitter:card" content=")[^"]*/, '$1summary');
+  if (og) {
+    sub(/(<meta property="og:image" content=")[^"]*/, `$1${esc(og)}`);
+    sub(/\s*<meta property="og:image:width"[^>]*>\s*<meta property="og:image:height"[^>]*>/, '');
+    sub(/(<meta name="twitter:card" content=")[^"]*/, '$1summary');
+  }
   sub(/(<link rel="canonical" href=")[^"]*/, `$1${ORIGIN}${canon}`);
   sub(/<main class="wrap" id="app"><\/main>/, `<main class="wrap" id="app">${body}</main>`);
   return h;
 }
-
-const page = ({ title, desc, canon, body, og, adult }) => `<!doctype html>
-<html lang="uk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${CSP}">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${ORIGIN}${canon}">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Жаба — трекер супермаркетів">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${ORIGIN}${canon}">
-<meta property="og:image" content="${esc(og || `${ORIGIN}/og.png`)}">
-<meta name="twitter:card" content="${og ? 'summary' : 'summary_large_image'}">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/seo.css">
-<script>${STATS_JS}</script>
-</head>
-<body>
-<header class="top"><a class="logo" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span><b>Жаба</b><small>історія цін у супермаркетах</small></span></a></header>
-<main>
-${body}
-</main>
-${adult ? AGE_GATE : ''}
-<footer><p>Ціни зібрано з сайту АТБ для одного магазину в кожному місті; в інших магазинах можуть відрізнятися. Оновлено ${fmtDate(updated)}.</p>
-<p><a href="/">Головна</a> · <a href="/catalog/">Усі товари</a> · <a href="/#/privacy">Конфіденційність</a></p></footer>
-</body>
-</html>
-`;
 
 function writePage(rel, html) {
   const dir = path.join(SITE, rel);
@@ -276,27 +222,29 @@ ${prices.length > 1 ? `<section class="seo-sec"><h2>Де найдешевше</h
 }
 
 const sorted = [...groups].sort((a, b) => a[0].localeCompare(b[0], 'uk'));
+// Каталог і розділи — теж сам сайт (як сторінки товарів): boot.js міняє адресу на /#/all, а app.js бере розділ
+// з data-group і показує «Усі товари» з фільтром за цим розділом. Між назвою й ціною — пробіл, щоб у фрагменті
+// пошуку Google вони не злипалися.
 writePage(
   'catalog',
-  page({
+  appPage({
     title: 'Усі товари АТБ — ціни та історія цін | Жаба',
     desc: `Каталог ${n} товарів АТБ з історією цін у ${cities.length} містах: розділи, поточні ціни, перевірка акцій.`,
     canon: '/catalog/',
-    body: `<h1>Усі товари АТБ</h1><p>${n} товарів з історією цін у ${cities.length} містах. Оберіть розділ:</p>
-<ul class="groups">${sorted.map(([g, list]) => `<li><a href="/catalog/${slugify(g)}/">${esc(g)}</a> <small>${list.length}</small></li>`).join('')}</ul>`,
+    body: `<div class="seo" data-group=""><h1>Усі товари АТБ</h1><p>${n} товарів з історією цін у ${cities.length} містах. Оберіть розділ:</p>
+<ul class="seo-cities">${sorted.map(([g, list]) => `<li><a href="/catalog/${slugify(g)}/">${esc(g)}</a> <small>${list.length}</small></li>`).join('')}</ul></div>`,
   }),
 );
 for (const [g, list] of sorted) {
   list.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   writePage(
     `catalog/${slugify(g)}`,
-    page({
+    appPage({
       title: `${g} — ціни в АТБ та історія цін | Жаба`,
       desc: `${g}: ${list.length} товарів АТБ з поточними цінами (Київ) і графіком зміни ціни. Перевірте, чи справжня знижка.`,
       canon: `/catalog/${slugify(g)}/`,
-      adult: g === 'Алкоголь',
-      body: `<nav class="crumbs"><a href="/catalog/">Усі товари</a></nav><h1>${esc(g)}</h1>
-<ul class="list">${list.map((p) => `<li><a href="/p/${p.id}/">${esc(p.name)}</a><b class="${p.old ? 'sale' : ''}">${grn(p.price)}</b></li>`).join('')}</ul>`,
+      body: `<div class="seo" data-group="${esc(g)}"${g === 'Алкоголь' ? ' data-adult' : ''}><nav class="seo-crumbs"><a href="/catalog/">Усі товари</a></nav><h1>${esc(g)}</h1>
+<ul class="seo-cities">${list.map((p) => `<li><a href="/p/${p.id}/">${esc(p.name)}</a> — <b class="${p.old ? 'seo-sale' : ''}">${grn(p.price)}</b></li>`).join('')}</ul></div>`,
     }),
   );
   urls.push(`${ORIGIN}/catalog/${slugify(g)}/`);

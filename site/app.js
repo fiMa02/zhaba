@@ -1889,6 +1889,9 @@ for (const [k, v] of new URLSearchParams(location.search)) {
   if (k === 'sale' || k === 'card' || k === 'inflated' || k === 'local') filters[k] = v === '1';
   else if (k in filters) filters[k] = v;
 }
+// Сторінка каталогу для пошуковиків (/catalog/<розділ>/, адресу вже змінив boot.js на #/all): одразу цей розділ, без інших фільтрів.
+const seoGroup = app.querySelector('.seo[data-group]')?.dataset.group;
+if (seoGroup != null) Object.assign(filters, { q: '', group: seoGroup, cat: '', sale: false, card: false, inflated: false, local: false, honest: false, pmin: '', pmax: '' });
 delete filters.low; // прибраний фільтр «★ Найнижча ціна» (міг лишитися в sessionStorage)
 if (filters.sort === 'per-asc') filters.sort = 'per-kg'; // колишнє «Дешевші за кг/л»
 // Колишні сортування «Спершу завищені/реальні акції»: завищені тепер — фільтр.
