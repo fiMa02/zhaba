@@ -525,6 +525,7 @@ function renderPrivacy() {
         'вибране місто й мережу;',
         'обране, бажані ціни й список покупок;',
         'тему, вигляд і стан фільтрів;',
+        'позначку, що ви підтвердили вік 18+ (щоб не питати щоразу);',
         'кілька останніх пошукових запитів (щоб підказувати їх знову).',
       ])}
       <p>Ці дані не відправляються на жоден сервер. Їх бачите лише ви, і вони зникнуть, якщо очистити дані сайту в браузері або натиснути кнопку внизу сторінки.</p>
@@ -1223,6 +1224,36 @@ const GROUPS = new Map([
   ['Тютюнові вироби', '🚬'],
   ['Сертифікати та платіжні картки', '💳'],
 ]);
+
+// ---------- Товари 18+ ----------
+// Алкоголь і тютюн: у списках — розмиті з позначкою «18+», сторінка товару — після підтвердження віку
+// (запам'ятовується в браузері). Тютюн, крім того, ніколи не потрапляє в акції, добірки й «Що змінилося»
+// (закон забороняє стимулювати його продаж).
+const TOBACCO = 'Тютюнові вироби';
+const ADULT_GROUPS = new Set(['Алкоголь', TOBACCO]);
+const isAdult = (p) => ADULT_GROUPS.has(p?.group);
+const isTobacco = (p) => p?.group === TOBACCO;
+const ageOk = () => store.get('age18') === '1';
+const AGE_NOTE = {
+  'Алкоголь': "Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.",
+  [TOBACCO]: 'Куріння шкодить вашому здоров\'ю. Продаж тютюнових виробів і нікотиновмісних продуктів особам до 18 років заборонено.',
+};
+const ageNote = (p) => (isAdult(p) ? `<p class="age-note">18+ · ${AGE_NOTE[p.group]}</p>` : '');
+if (ageOk()) document.documentElement.classList.add('age-ok');
+function ageGate() {
+  return `${backLink()}<div class="age-gate">
+    <b class="age-gate__mark">18+</b>
+    <h1>Вам уже є 18 років?</h1>
+    <p>Тут ціни на алкоголь або тютюнові вироби — їх показуємо лише повнолітнім.</p>
+    <div class="age-gate__btns"><button type="button" class="btn btn--primary" data-age-yes>Так, мені вже є 18</button><a class="btn" href="#/">Ні</a></div>
+  </div>`;
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-age-yes]')) return;
+  store.set('age18', '1');
+  document.documentElement.classList.add('age-ok');
+  route();
+});
 
 // slug — місто, з якого історія (для товарів, яких у вибраному місті немає, — місто-джерело ціни).
 async function loadHistory(id, slug = state.city.slug, chain = 'atb') {
@@ -2053,6 +2084,8 @@ function filtered() {
       (!filters.card || state.chain !== 'atb' || p.cardPrice) &&
       (!filters.inflated || inflation(p) > 0) &&
       (!filters.local || (!p.from && !p.out)) &&
+      // Тютюн — без добірок «Акції» і «Завищені ціни до знижки».
+      (!(filters.sale || filters.inflated || filters.honest) || !isTobacco(p)) &&
       (!SKIN || skinPass(p)) &&
       words.every((w) => p._q.includes(w)),
   );
@@ -2092,8 +2125,8 @@ function card(p, from, extra = '') {
     const change = Math.abs((p.price / p.prev - 1) * 100);
     flags += `<span class="tag tag--${up ? 'up' : 'down'}" title="Було ${fmtPrice(p.prev)}">${up ? '↑' : '↓'} ${change < 1 ? change.toFixed(1).replace('.', ',') : Math.round(change)}%</span>`;
   }
-  return `<a class="card" href="#/p/${p.id}">
-    <div class="card__media">
+  return `<a class="card${isAdult(p) ? ' card--18' : ''}" href="#/p/${p.id}">
+    <div class="card__media">${isAdult(p) ? '<span class="age-badge" title="Лише для повнолітніх">18+</span>' : ''}
       <img class="card__img" src="${esc(p.img)}" alt="" loading="lazy" decoding="async">
       <div class="card__corner">${p.from ? `<span class="elsewhere" title="Ціна з міста ${esc(cityName(p.from))} — найближчого, де є цей товар">Немає у вибраному місті</span>` : ''}${sale}</div>
       <button class="fav-btn" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? 'Прибрати з обраного' : 'Додати в обране'}">${HEART}</button>
@@ -2131,7 +2164,7 @@ const bySaleWas = (a, b) => a.c.from / a.c.fromOld - b.c.from / b.c.fromOld;
 function todayData() {
   const ch = state.changes;
   if (!ch) return null;
-  const rows = ch.prices.map((c) => ({ c, p: state.byId.get(c.id), kind: changeKind(c) })).filter((r) => r.p);
+  const rows = ch.prices.map((c) => ({ c, p: state.byId.get(c.id), kind: changeKind(c) })).filter((r) => r.p && !isTobacco(r.p));
   const tabs = [
     // Лише звичайне здешевлення: без акції ні до, ні після (акції — окрема вкладка «Нові акції»).
     ['down', '↓ Подешевшало', rows.filter((r) => r.c.to < r.c.from && !r.c.fromOld && !r.c.toOld).sort((a, b) => pctChange(a.c) - pctChange(b.c))],
@@ -2147,7 +2180,7 @@ function todayData() {
     ['saleUp', '⇧ Дорожче, ніж до акції', rows.filter((r) => r.kind === 'saleEnd' && r.c.to !== r.c.from && r.c.to > r.c.fromOld).sort((a, b) => b.c.to / b.c.fromOld - a.c.to / a.c.fromOld)],
     // Акція «закінчилась», але ціна та сама — прибрали лише закреслену «ціну до знижки».
     ['saleKept', '＝ Ціна після акції та сама', rows.filter((r) => r.kind === 'saleEnd' && r.c.to === r.c.from).sort(bySaleWas)],
-    ['new', '✦ Нові товари', ch.added.map((id) => ({ p: state.byId.get(id) })).filter((r) => r.p)],
+    ['new', '✦ Нові товари', ch.added.map((id) => ({ p: state.byId.get(id) })).filter((r) => r.p && !isTobacco(r.p))],
   ];
   return { date: ch.date, tabs };
 }
@@ -2362,7 +2395,7 @@ function honestDeals() {
     return list;
   }
   const all = tsPool()
-    .filter((p) => !TS_NO_DEALS.has(p.group) && p.oldPrice && p.img && honestPct(p) != null && !dishonest(p) && !isInflated(p.oldPrice, p.regular) && !p.from)
+    .filter((p) => !TS_NO_DEALS.has(p.group) && !isAdult(p) && p.oldPrice && p.img && honestPct(p) != null && !dishonest(p) && !isInflated(p.oldPrice, p.regular) && !p.from)
     .sort((a, b) => discount(b) - discount(a));
   const list = [];
   const taken = new Map();
@@ -2643,10 +2676,10 @@ function skinPass(p) {
 // ---------- «Цінник»: головна — «Жаба душить», чек кошика ----------
 function skinHome() {
   const fakes = tsPool()
-    .filter((p) => p.img && isInflated(p.oldPrice, p.regular))
+    .filter((p) => p.img && !isAdult(p) && isInflated(p.oldPrice, p.regular))
     .sort((a, b) => inflation(b) - inflation(a))
     .slice(0, 3);
-  const nInflated = tsPool().filter((p) => inflation(p) > 0).length;
+  const nInflated = tsPool().filter((p) => inflation(p) > 0 && !isTobacco(p)).length;
   const fakesHtml = fakes.length
     ? `<section>
       <div class="ts-sec__head"><div><span class="ts-num">02 / ЖАБА ДУШИТЬ</span><h2 class="ts-h2">Знижки, що не знижки</h2></div>
@@ -2795,7 +2828,7 @@ function skinList(list, emptyHtml = '') {
     .map((p) => {
       let html = card(p);
       if (q) html = html.replace(/<div class="card__name">[^<]*<\/div>/, () => `<div class="card__name">${tsMark(p.name, q)}</div>`);
-      if (best === p) html = html.replace('<a class="card"', `<a class="card ts-best"`).replace('<div class="card__media">', `<span class="ts-flag">НАЙВИГІДНІШЕ ЗА ${unit.toUpperCase()}</span><div class="card__media">`);
+      if (best === p) html = html.replace('<a class="card', `<a class="card ts-best`).replace('<div class="card__media">', `<span class="ts-flag">НАЙВИГІДНІШЕ ЗА ${unit.toUpperCase()}</span><div class="card__media">`);
       return html;
     })
     .join('');
@@ -2978,7 +3011,7 @@ function initSkinSuggest() {
       </div>
       <div class="ts-sug__col ts-sug__col--wide">
         <span class="ts-sug__h">ТОВАРИ · ${hits.length.toLocaleString('uk')}</span>
-        ${top.map((p) => `<a class="ts-sug__item" href="#/p/${p.id}"><img src="${esc(p.img)}" alt=""><span><span class="ts-sug__name">${tsMark(p.name, v)}</span><span class="ts-mono">${esc(CHAINS[chainOf(p)])}${p._per ? ` · ${fmtPrice(p._per.price)} ₴/${p._per.unit}` : ''}</span></span><b class="ts-mono">${fmtPrice(p.price)}</b></a>`).join('')}
+        ${top.map((p) => `<a class="ts-sug__item${isAdult(p) ? ' card--18' : ''}" href="#/p/${p.id}"><img src="${esc(p.img)}" alt=""><span><span class="ts-sug__name">${tsMark(p.name, v)}</span><span class="ts-mono">${esc(CHAINS[chainOf(p)])}${p._per ? ` · ${fmtPrice(p._per.price)} ₴/${p._per.unit}` : ''}</span></span><b class="ts-mono">${fmtPrice(p.price)}</b></a>`).join('')}
         ${recentHtml()}
       </div>`;
     box.hidden = false;
@@ -3600,7 +3633,7 @@ const loadPromos = () =>
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null));
 // Товари акції у вибраному місті: є в каталозі АТБ міста й у наявності; акція ще не скінчилась.
-const promoItems = (pr) => pr.ids.map((id) => state.byId.get(id)).filter((p) => p && chainOf(p) === 'atb' && !p.from && !p.out);
+const promoItems = (pr) => pr.ids.map((id) => state.byId.get(id)).filter((p) => p && chainOf(p) === 'atb' && !p.from && !p.out && !isTobacco(p));
 const promoLive = (pr, date) => !pr.until || pr.until >= date;
 const promoUntil = (pr) => (pr.until ? `до ${fmtDate(parseDate(pr.until), false)}` : '');
 const PROMO_SLOT = '<section class="home-block promo-strip" id="promoStrip" hidden></section>';
@@ -3955,6 +3988,11 @@ async function renderProduct(id, slug) {
     app.innerHTML = `${backLink()}<p class="status">Товар не знайдено — можливо, його вже немає в каталозі.</p>`;
     return;
   }
+  if (isAdult(p) && !ageOk()) {
+    document.title = 'Лише для повнолітніх — Жаба';
+    app.innerHTML = ageGate();
+    return;
+  }
   document.title = `${p.name} — Жаба`;
   app.innerHTML = `${backLink()}
     <div class="product">
@@ -3983,6 +4021,7 @@ async function renderProduct(id, slug) {
         ${p.cardPrice ? `<div class="atbcard atbcard--big">${CARD_ICON}<b>${fmtPrice(p.cardPrice)} грн</b> при оплаті карткою АТБ <span class="note">(−${pct(p.cardPrice, p.price)}%)</span></div>` : ''}
         ${p.multi && p.multi[1] < p.price ? `<div class="atbcard atbcard--big atbcard--multi">${MULTI_ICON}<b>${fmtPrice(p.multi[1])} грн</b> за штуку при купівлі від ${p.multi[0]} шт <span class="note">(−${pct(p.multi[1], p.price)}%)</span></div>` : ''}
         ${honestBox(p)}
+        ${ageNote(p)}
         <div id="warn"></div>
         <div class="product__actions"><span class="fav-actions">${favActions(p)}</span>${cartToggle(p)}<button class="btn share-btn" id="shareBtn">${SHARE}Поділитися</button><a class="btn btn--primary" href="${CHAIN_SITE[chainOf(p)][0]}${esc(p.url)}" target="_blank" rel="noopener">Відкрити на ${CHAIN_SITE[chainOf(p)][1]} ↗</a></div>
       </div>

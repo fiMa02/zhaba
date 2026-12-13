@@ -36,3 +36,13 @@ footer { color: var(--muted); font-size: 14px; padding-top: 24px; padding-bottom
   .product__img { width: 100%; height: 220px; }
   h1 { font-size: 22px; }
 }
+.age-note { color: #6B645B; font-size: 13px; line-height: 1.4; margin: 0 0 14px; }
+.age-lock main { filter: blur(8px); user-select: none; }
+.age-lock { overflow: hidden; }
+.age { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(46, 42, 38, 0.45); padding: 16px; }
+.age[hidden] { display: none; }
+.age__box { background: #fff; border-radius: 16px; padding: 24px; max-width: 380px; text-align: center; }
+.age__mark { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; border: 3px solid #C2410C; color: #C2410C; font-size: 19px; font-weight: 800; }
+.age__box h2 { margin: 12px 0 6px; }
+.age__box button { border: 0; font: inherit; cursor: pointer; }
+.btn--ghost { background: transparent; color: inherit; border: 1px solid #D6CFC3; }

@@ -130,6 +130,8 @@ const STATS_JS = `
 (function(){if(window.__go)return;try{if(localStorage.getItem('noStats')==='1'||localStorage.getItem('dev')==='1'||navigator.doNotTrack==='1'||navigator.globalPrivacyControl===true||location.hostname!=='zhaba.in.ua')return}catch(e){}
 var r=document.referrer.indexOf(location.origin)===0?'':document.referrer;
 new Image().src='https://fima02.goatcounter.com/count?'+new URLSearchParams({p:location.pathname,t:document.title.slice(0,120),r:r,s:screen.width,rnd:Math.random().toString(36).slice(2)})})();
+// Сторінки алкоголю: спершу запит віку (те саме запам'ятоване підтвердження, що й на сайті).
+document.addEventListener('DOMContentLoaded',function(){var g=document.getElementById('age');if(!g)return;var ok=false;try{ok=localStorage.getItem('age18')==='1'}catch(e){}if(ok)return;g.hidden=false;document.body.classList.add('age-lock');g.querySelector('button').onclick=function(){try{localStorage.setItem('age18','1')}catch(e){}g.hidden=true;document.body.classList.remove('age-lock')}});
 `;
 const CSP = [
   "default-src 'self'",
@@ -141,7 +143,8 @@ const CSP = [
   "form-action 'self'",
 ].join('; ');
 
-const page = ({ title, desc, canon, body, og }) => `<!doctype html>
+const AGE_GATE = `<div class="age" id="age" hidden><div class="age__box"><b class="age__mark">18+</b><h2>Вам уже є 18 років?</h2><p>Тут ціни на алкоголь — їх показуємо лише повнолітнім.</p><p><button type="button" class="btn">Так, мені вже є 18</button> <a class="btn btn--ghost" href="/">Ні</a></p></div></div>`;
+const page = ({ title, desc, canon, body, og, adult }) => `<!doctype html>
 <html lang="uk">
 <head>
 <meta charset="utf-8">
@@ -166,6 +169,7 @@ const page = ({ title, desc, canon, body, og }) => `<!doctype html>
 <main>
 ${body}
 </main>
+${adult ? AGE_GATE : ''}
 <footer><p>Ціни зібрано з сайту АТБ для одного магазину в кожному місті; в інших магазинах можуть відрізнятися. Оновлено ${fmtDate(updated)}.</p>
 <p><a href="/">Головна</a> · <a href="/catalog/">Усі товари</a> · <a href="/#/privacy">Конфіденційність</a></p></footer>
 </body>
@@ -185,6 +189,8 @@ const groups = new Map(); // розділ → [{ id, name, price }]
 let n = 0;
 for (const [idStr, c] of Object.entries(catalog)) {
   const id = +idStr;
+  // Тютюн — без окремих сторінок (закон забороняє рекламу й стимулювання продажу); на сайті він є після підтвердження віку.
+  if (c.group === 'Тютюнові вироби') continue;
   const all = compare[id];
   if (!all) continue; // товару зараз немає в жодному місті
   const prices = Object.entries(all)
@@ -229,13 +235,14 @@ for (const [idStr, c] of Object.entries(catalog)) {
 <p class="meta">${[c.brand, c.category].filter(Boolean).map(esc).join(' · ')}</p>
 <p class="price"><span class="${home.old ? 'sale' : ''}">${grn(home.price)}</span>${home.old ? ` <s>${grn(home.old)}</s>` : ''} <small>за ${esc(c.unit)} ${where}</small></p>
 ${verdict}
+${c.group === 'Алкоголь' ? `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>` : ''}
 <a class="btn" href="/#/p/${id}">Відкрити графік і стежити за ціною</a>
 </div>
 </article>
 ${sparkline(hist) ? `<section><h2>Як змінювалась ціна ${where}</h2>${sparkline(hist)}</section>` : ''}
 ${facts.length ? `<ul class="facts">${facts.join('')}</ul>` : ''}
 ${prices.length > 1 ? `<section><h2>Де найдешевше</h2><ol class="cities">${rows}</ol>${prices.length > 12 ? `<p class="note">Ще ${prices.length - 12} міст — <a href="/#/p/${id}">на мапі на сторінці товару</a>.</p>` : ''}</section>` : ''}`;
-  writePage(`p/${id}`, page({ title, desc, canon: `/p/${id}/`, body, og: c.img }));
+  writePage(`p/${id}`, page({ title, desc, canon: `/p/${id}/`, body, og: c.img, adult: c.group === 'Алкоголь' }));
   urls.push(`${ORIGIN}/p/${id}/`);
   n++;
 }
@@ -259,6 +266,7 @@ for (const [g, list] of sorted) {
       title: `${g} — ціни в АТБ та історія цін | Жаба`,
       desc: `${g}: ${list.length} товарів АТБ з поточними цінами (Київ) і графіком зміни ціни. Перевірте, чи справжня знижка.`,
       canon: `/catalog/${slugify(g)}/`,
+      adult: g === 'Алкоголь',
       body: `<nav class="crumbs"><a href="/catalog/">Усі товари</a></nav><h1>${esc(g)}</h1>
 <ul class="list">${list.map((p) => `<li><a href="/p/${p.id}/">${esc(p.name)}</a><b class="${p.old ? 'sale' : ''}">${grn(p.price)}</b></li>`).join('')}</ul>`,
     }),
