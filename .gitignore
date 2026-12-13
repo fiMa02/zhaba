@@ -6,6 +6,8 @@
 /site/p/
 /site/catalog/
 /site/sitemap.xml
+# Дані цін — у сховищі Cloudflare R2 (data.zhaba.in.ua); на комп'ютері лежать тут, у git не потрапляють.
+/site/data/
 !/.github/
 !/.gitignore
 !/.gitattributes
