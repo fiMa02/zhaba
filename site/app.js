@@ -691,6 +691,20 @@ document.addEventListener('click', (e) => {
 });
 
 // Сторінка власника: усі відгуки, найновіші вгорі.
+// Лічильник непрочитаних відгуків на кнопці «Відгуки» в панелі розробника (якщо ключ читання вже збережено).
+function fbShowCount(n) {
+  const el = $('#fbCount');
+  if (!el) return;
+  el.textContent = n;
+  el.hidden = !(n > 0);
+}
+function fbCount() {
+  const key = store.get(FB_READ);
+  if (!DEV || !key) return;
+  fbApi('count', { key })
+    .then((r) => fbShowCount(r.unread))
+    .catch(() => {});
+}
 function renderDevFeedback() {
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Відгуки — Жаба';
@@ -726,15 +740,42 @@ function renderDevFeedback() {
         body.innerHTML = '<p class="status">Відгуків поки немає.</p>';
         return;
       }
-      body.innerHTML = `<p class="note">Усього: ${rows.length}</p><ul class="fb-list">${rows
+      const readBtn = (r) =>
+        `<button type="button" class="btn fb-item__read" data-fb-read="${+r.id}" aria-pressed="${!!r.read_at}">${r.read_at ? 'Позначити непрочитаним' : '✓ Прочитано'}</button>`;
+      const summary = () => {
+        const unread = rows.filter((r) => !r.read_at).length;
+        fbShowCount(unread);
+        return `Усього: ${rows.length} · непрочитаних: ${unread}`;
+      };
+      body.innerHTML = `<p class="note" id="fbSum">${summary()}</p><ul class="fb-list">${rows
         .map((r) => {
           const at = new Date(r.created_at).toLocaleString('uk', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
           const meta = [r.city, r.site === 'test' ? 'усі мережі (/test/)' : '', r.page && r.page !== '#/' ? r.page : ''].filter(Boolean).map(esc).join(' · ');
-          return `<li class="fb-item"><div class="fb-item__head"><b>${r.name ? esc(r.name) : 'Без імені'}</b><span><time>${at}</time><button type="button" class="fb-item__del" data-fb-del="${+r.id}" aria-label="Видалити відгук" title="Видалити">✕</button></span></div>
-            <p class="fb-item__msg">${esc(r.message)}</p>${meta ? `<div class="note">${meta}</div>` : ''}</li>`;
+          return `<li class="fb-item${r.read_at ? ' fb-item--read' : ''}"><div class="fb-item__head"><b>${r.read_at ? '' : '<i class="fb-item__new" title="Непрочитаний"></i>'}${r.name ? esc(r.name) : 'Без імені'}</b><span><time>${at}</time><button type="button" class="fb-item__del" data-fb-del="${+r.id}" aria-label="Видалити відгук" title="Видалити">✕</button></span></div>
+            <p class="fb-item__msg">${esc(r.message)}</p><div class="fb-item__foot">${meta ? `<span class="note">${meta}</span>` : '<span></span>'}${readBtn(r)}</div></li>`;
         })
         .join('')}</ul>`;
       body.querySelector('.fb-list').onclick = async (e) => {
+        const rb = e.target.closest('[data-fb-read]');
+        if (rb) {
+          const row = rows.find((r) => r.id === +rb.dataset.fbRead);
+          const read = !row.read_at;
+          rb.disabled = true;
+          try {
+            await fbApi('read', { key, id: row.id, read });
+            row.read_at = read ? new Date().toISOString() : null;
+            const li = rb.closest('.fb-item');
+            li.classList.toggle('fb-item--read', read);
+            li.querySelector('.fb-item__new')?.remove();
+            if (!read) li.querySelector('.fb-item__head b').insertAdjacentHTML('afterbegin', '<i class="fb-item__new" title="Непрочитаний"></i>');
+            rb.outerHTML = readBtn(row);
+            $('#fbSum').textContent = summary();
+          } catch (err) {
+            rb.disabled = false;
+            alert(`Не вдалося позначити: ${err.message}`);
+          }
+          return;
+        }
         const b = e.target.closest('[data-fb-del]');
         if (!b || !confirm('Видалити цей відгук назавжди?')) return;
         b.disabled = true;
@@ -2302,7 +2343,9 @@ if (DEV) {
 .ts-dev__versions a:hover, .ts-dev__btn:hover { background: rgba(255,255,255,.16); color: #fff; }
 .ts-dev__versions a[aria-current] { background: #F7DC8A; color: #1E4D33; }
 .ts-dev__btn { margin-left: auto; }
-.ts-dev__btn + .ts-dev__btn { margin-left: 0; }`;
+.ts-dev__btn + .ts-dev__btn { margin-left: 0; }
+.ts-dev__count { margin-left: 6px; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 999px; background: #F7DC8A; color: #1E4D33; font-weight: 700; font-size: 11px; display: inline-grid; place-items: center; }
+.ts-dev__count[hidden] { display: none; }`;
   document.head.append(css);
   // Верхня смужка — панель розробника: перемикання між версіями сайту й вітальне вікно.
   // Версії: основний сайт (лише АТБ) і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
@@ -2322,7 +2365,7 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback">Відгуки</a>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
@@ -2340,6 +2383,7 @@ if (DEV) {
     }
   });
   document.querySelector('.top').prepend(bar);
+  fbCount();
 }
 // До 10 найбільших чесних знижок: стара ціна не завищена, і знижка від мінімуму за 30 днів — не менша за заявлену.
 // Розділи з непродовольчими товарами сюди не беремо.

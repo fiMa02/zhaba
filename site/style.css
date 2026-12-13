@@ -1137,3 +1137,8 @@ html:not(.age-ok) .card--18 .age-badge {
 .age-gate__btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .age-note { color: var(--muted); font-size: 12.5px; line-height: 1.4; margin: 0 0 12px; }
 html:not(.age-ok) .ts-sug__item.card--18 > :is(img, span, b) { filter: blur(6px); }
+.fb-item__foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fb-item__read { height: 30px; padding: 0 12px; font-size: 13px; }
+.fb-item--read { opacity: 0.6; }
+.fb-item--read:hover { opacity: 1; }
+.fb-item__new { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
