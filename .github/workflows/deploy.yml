@@ -8,6 +8,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Дані цін лежать у сховищі R2 (data.zhaba.in.ua) і в git більше не потрапляють — тож сторінки для пошуковиків
+  # перебудовуємо за розкладом, після ранкових зборів цін (03:00 і 05:30 за Києвом; закінчуються десь о 05:15 і до 07:30).
+  # Час — UTC (взимку Київ = UTC+2, влітку +3); GitHub може запустити із запізненням.
+  schedule:
+    - cron: '45 3 * * *'
+    - cron: '15 6 * * *'
 
 permissions:
   contents: read
@@ -32,9 +38,11 @@ jobs:
           ref: all-chains
           path: test-src
         continue-on-error: true
-      # Сторінки товарів для пошуковиків (/p/<id>/, /catalog/, sitemap.xml) — з даних site/data, у git не зберігаються.
+      # Сторінки товарів для пошуковиків (/p/<id>/, /catalog/, sitemap.xml) — з даних у сховищі R2, у git не зберігаються.
       - name: Сторінки для пошуковиків
         run: node .github/seo/build.mjs
+        env:
+          SEO_DATA_URL: https://data.zhaba.in.ua
       # Тестова копія: сторінка й скрипти з гілки all-chains у site/test/, дані — спільні (../data).
       - name: Тестова копія (/test/)
         run: |

@@ -4,7 +4,7 @@ const CACHE = `pricetrail-v${V}`;
 // Обране (копія з localStorage сторінки) і вже надіслані сповіщення — не видаляються при оновленні.
 const STATE = 'pricetrail-state';
 // Дані цін — те саме, що DATA_ORIGIN в app.js: порожньо — з цього сайту (data/), інакше — зі сховища R2.
-const DATA_ORIGIN = '';
+const DATA_ORIGIN = 'https://data.zhaba.in.ua';
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const DATA = DATA_ORIGIN && !LOCAL ? `${DATA_ORIGIN}/` : 'data/';
 const SHELL = ['./', 'index.html', `boot.js?v=${V}`, `style.css?v=${V}`, `app.js?v=${V}`, 'icon.svg', 'manifest.webmanifest'];
