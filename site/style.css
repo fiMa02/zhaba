@@ -1143,3 +1143,7 @@ html:not(.age-ok) .ts-sug__item.card--18 > :is(img, span, b) { filter: blur(6px)
 .fb-item--read { opacity: 0.6; }
 .fb-item--read:hover { opacity: 1; }
 .fb-item__new { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+.promo-tile { position: relative; }
+html:not(.age-ok) .promo-tile.card--18 > :is(img, span:not(.age-badge)) { filter: blur(10px); user-select: none; }
+html:not(.age-ok) .promo-tile.card--18 .age-badge { left: 50%; top: 32%; bottom: auto; transform: translate(-50%, -50%); font-size: 15px; padding: 8px 12px; }
+.promo-tile .age-badge { left: 18px; bottom: auto; top: 18px; }

@@ -3695,14 +3695,16 @@ async function renderPromoStrip() {
   const d = await loadPromos();
   if (!el.isConnected || !d) return;
   const today = new Date().toLocaleDateString('sv');
-  const list = d.promos.filter((pr) => promoLive(pr, today)).map((pr) => [pr, promoItems(pr).length]).filter(([, n]) => n);
+  const list = d.promos.filter((pr) => promoLive(pr, today)).map((pr) => [pr, promoItems(pr)]).filter(([, n]) => n.length);
   if (!list.length) return;
   el.innerHTML = `<div class="section-head"><h2>Акції АТБ <small>${list.length}</small></h2><a href="#/promo">Усі акції →</a></div>
     <div class="promo-row">${list.map(([pr, n]) => promoTile(pr, n)).join('')}</div>`;
   el.hidden = false;
 }
-const promoTile = (pr, n) => `<a class="promo-tile" href="#/promo/${esc(pr.slug)}">
-    ${pr.img ? `<img src="${esc(pr.img)}" alt="" loading="lazy">` : ''}
+// Акція лише з товарів 18+ (напр. пиво) — плитка розмита до підтвердження віку, як і самі товари.
+const promoAdult = (items) => items.length > 0 && items.every(isAdult);
+const promoTile = (pr, items, n = items.length) => `<a class="promo-tile${promoAdult(items) ? ' card--18' : ''}" href="#/promo/${esc(pr.slug)}">
+    ${promoAdult(items) ? '<span class="age-badge" title="Лише для повнолітніх">18+</span>' : ''}${pr.img ? `<img src="${esc(pr.img)}" alt="" loading="lazy">` : ''}
     <span class="promo-tile__title">${esc(pr.title)}</span>
     <span class="note">${n} ${plural(n, 'товар', 'товари', 'товарів')}${pr.until ? ` · ${promoUntil(pr)}` : ''}</span>
   </a>`;
@@ -3715,7 +3717,7 @@ async function renderPromos(slug) {
   const live = (d?.promos || []).filter((pr) => promoLive(pr, today));
   if (!slug) {
     document.title = 'Акції АТБ — Жаба';
-    const list = live.map((pr) => [pr, promoItems(pr).length]).filter(([, n]) => n);
+    const list = live.map((pr) => [pr, promoItems(pr)]).filter(([, n]) => n.length);
     app.innerHTML = `${backLink()}<h1 class="page-title">Акції АТБ</h1>
       <p class="note">Акції з розділу «Акції» atbmarket.com — лише товари, що зараз є в магазині АТБ у місті ${esc(state.city.name)}, з цінами цього міста.${d ? ` Перелік акцій за ${fmtDate(parseDate(d.date))}.` : ''}</p>
       ${list.length ? `<div class="promo-grid">${list.map(([pr, n]) => promoTile(pr, n)).join('')}</div>` : '<div class="empty"><b>🏷️</b>Зараз немає акцій із товарами в цьому місті</div>'}`;
@@ -3724,6 +3726,11 @@ async function renderPromos(slug) {
   const pr = live.find((x) => x.slug === slug) || d?.promos.find((x) => x.slug === slug);
   if (!pr) {
     app.innerHTML = `${backLink()}<p class="status">Такої акції немає — можливо, вона вже скінчилась. <a href="#/promo">Усі акції</a></p>`;
+    return;
+  }
+  if (promoAdult(promoItems(pr)) && !ageOk()) {
+    document.title = 'Лише для повнолітніх — Жаба';
+    app.innerHTML = ageGate();
     return;
   }
   document.title = `${pr.title} — акції АТБ — Жаба`;
