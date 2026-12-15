@@ -1030,6 +1030,7 @@ function drawDevStats(hits, total, parts, days, uniq) {
   const panel = (title, content, note = '') => `<section class="panel"><div class="panel__head"><h2>${title}</h2>${note ? `<span class="note">${note}</span>` : ''}</div>${content}</section>`;
   body.innerHTML = `<div class="ds-tiles">${tile(uniq?.total, 'унікальних відвідувачів')}${tile(total.total, 'відвідувачів за GoatCounter')}${tile(sum(views), 'переглядів сторінок')}${tile(total.total_events, 'подій')}${tile(sum(by(/^(search|barcode)(-miss)?\//)), 'пошуків')}</div>
     ${panel(days === 1 ? 'Відвідувачі за останні 24 години' : 'Відвідувачі по днях', chart)}
+    <div id="dsMin"></div>
     <div class="ds-grid">
       ${days > 1 ? panel('О котрій заходять', bars(byHour, 'Відвідувачі за годинами доби, у середньому на день', { small: true }), 'у середньому на день') : ''}
       ${days > 1 ? panel('Дні тижня', bars(byWeekday, 'Відвідувачі за днями тижня, у середньому', { small: true }), 'у середньому за день') : ''}
@@ -1072,7 +1073,278 @@ function drawDevStats(hits, total, parts, days, uniq) {
     });
     svg.addEventListener('pointerleave', off);
   }
+  renderMinutes();
 }
+
+// ---------- Що відкривали — по хвилинах (вивантаження GoatCounter) ----------
+// Звичайне API GoatCounter знає лише години; час до хвилини є тільки у CSV-вивантаженні всіх переглядів.
+// Для нього в налаштуваннях сайту в GoatCounter має бути увімкнено «Individual pageviews», а ключ API — мати право «Export».
+// Нове вивантаження GoatCounter дозволяє раз на годину, тож щоразу забираємо лише нові рядки (start_from_hit_id)
+// і накопичуємо їх у цьому браузері (localStorage gcMin) за останні MIN_KEEP.
+// Рядок: [час (мс), шлях без /test/, назва, сесія, система, регіон, тест (1/0)]; лише перегляди сторінок і пошуки.
+const GC_MIN = 'gcMin';
+const MIN_KEEP = 7 * 86400e3;
+const MIN_VIEW = { hours: 3 };
+let minBusy = null;
+let minTried = 0;
+const minLoad = () => {
+  try {
+    return JSON.parse(store.get(GC_MIN)) || {};
+  } catch {
+    return {};
+  }
+};
+const minSave = (d) => store.set(GC_MIN, JSON.stringify(d));
+const sleepMs = (ms) => new Promise((res) => setTimeout(res, ms));
+async function gcRaw(path, { method = 'GET', body } = {}) {
+  const key = store.get(GC_KEY);
+  if (!key) throw Object.assign(new Error('Немає ключа API'), { auth: true });
+  const wait = gcLast + 350 - Date.now();
+  if (wait > 0) await sleepMs(wait);
+  gcLast = Date.now();
+  const r = await fetch(`${GC_API}${path}`, { method, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  if (r.status === 401) throw new Error('ключ API не підходить');
+  if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
+  return r;
+}
+// CSV з лапками ("a ""b"", c") — у назвах товарів бувають коми й лапки.
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') (cell += '"'), i++;
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') row.push(cell), (cell = '');
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell), rows.push(row), (row = []), (cell = '');
+    } else cell += c;
+  }
+  if (cell || row.length) row.push(cell), rows.push(row);
+  return rows;
+}
+// Вивантаження приходить стисненим (application/gzip).
+async function gcCsv(r) {
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf[0] === 0x1f && buf[1] === 0x8b) return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return new TextDecoder().decode(buf);
+}
+function minRows(text) {
+  const [head, ...lines] = parseCsv(text);
+  if (!head) return [];
+  const col = Object.fromEntries(head.map((h, i) => [h.replace(/^\d+,/, ''), i]));
+  if (col.Path == null || col.Date == null) throw new Error('GoatCounter змінив формат вивантаження');
+  const out = [];
+  for (const l of lines) {
+    if (l.length < head.length) continue;
+    if (+l[col.Bot] > 0) continue;
+    const raw = l[col.Path], event = l[col.Event] === 'true';
+    const path = gcStrip(raw);
+    if (event && !/^(search|barcode)(-miss)?\//.test(path)) continue;
+    const t = Date.parse(l[col.Date]);
+    if (!t) continue;
+    out.push([t, path, l[col.Title], l[col.Session], l[col.System], l[col.Location], gcIsTest(raw) ? 1 : 0]);
+  }
+  return out;
+}
+// «try again in 59m59.4s» → мс.
+const gcWaitMs = (msg) => {
+  const m = /(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?\s*"?\s*}?\s*$/.exec(msg || '');
+  const ms = m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 : 0;
+  return ms > 0 ? ms + 5000 : 3600e3;
+};
+async function minRefresh() {
+  const d = minLoad();
+  if (!d.pending && d.next && Date.now() < d.next) return;
+  if (!d.pending) {
+    const r = await gcRaw('/export', { method: 'POST', body: d.last ? { start_from_hit_id: d.last } : {} });
+    if (r.status === 429) {
+      d.next = Date.now() + gcWaitMs(await r.text());
+      return minSave(d);
+    }
+    if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+    const ex = await r.json();
+    Object.assign(d, { pending: ex.id, next: Date.now() + 3600e3 + 5000 });
+    minSave(d);
+  }
+  // Готується зазвичай кілька секунд; не встигло за ~2 хв — доберемо наступного разу (номер вивантаження збережено).
+  let ex;
+  for (let i = 0; i < 40; i++) {
+    const r = await gcRaw(`/export/${d.pending}`);
+    if (r.status === 404) {
+      d.pending = null;
+      return minSave(d);
+    }
+    if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+    ex = await r.json();
+    if (ex.finished_at) break;
+    await sleepMs(3000);
+  }
+  if (!ex?.finished_at) return;
+  if (ex.error) {
+    d.pending = null;
+    minSave(d);
+    throw new Error(`вивантаження не вдалося: ${ex.error}`);
+  }
+  const r = await gcRaw(`/export/${d.pending}/download`);
+  if (r.status === 202) return;
+  if (r.status === 400 || r.status === 404) {
+    d.pending = null; // файл уже видалено (GoatCounter тримає їх добу) — наступне вивантаження почнеться з того ж місця
+    return minSave(d);
+  }
+  if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+  const fresh = minRows(await gcCsv(r));
+  const since = Date.now() - MIN_KEEP;
+  const seen = new Set((d.rows || []).map((x) => `${x[0]}|${x[1]}|${x[3]}`));
+  d.rows = (d.rows || []).concat(fresh.filter((x) => !seen.has(`${x[0]}|${x[1]}|${x[3]}`))).filter((x) => x[0] >= since).sort((a, b) => a[0] - b[0]);
+  d.last = Math.max(d.last || 0, ex.last_hit_id || 0);
+  d.at = Date.now();
+  d.pending = null;
+  minSave(d);
+}
+const MIN_ROWS = [
+  ['/', 'Головна'], ['/all', 'Усі товари'], ['/p/', 'Товари'], ['search', 'Пошук'], ['/fav', 'Обране'], ['/list', 'Список покупок'], ['other', 'Інше'],
+];
+const minRow = (path) => {
+  if (path.startsWith('/p/')) return 2;
+  if (/^(search|barcode)/.test(path)) return 3;
+  const i = MIN_ROWS.findIndex(([k]) => k === path);
+  return i < 0 ? MIN_ROWS.length - 1 : i;
+};
+const minDetail = (x) => {
+  const [, path, title] = x;
+  if (path.startsWith('/p/')) return title || path;
+  if (/^(search|barcode)/.test(path)) return `«${path.split('/').slice(1).join('/')}»${path.includes('-miss/') ? ' — нічого не знайдено' : ''}`;
+  return minRow(path) === 6 ? PAGE_NAMES[path] || path : '';
+};
+// Регіон у GoatCounter — код ISO 3166-2 (UA-30 — Київ).
+const UA_REGIONS = {
+  '05': 'Вінницька обл.', '07': 'Волинська обл.', '09': 'Луганська обл.', 12: 'Дніпропетровська обл.', 14: 'Донецька обл.', 18: 'Житомирська обл.',
+  21: 'Закарпатська обл.', 23: 'Запорізька обл.', 26: 'Івано-Франківська обл.', 30: 'Київ', 32: 'Київська обл.', 35: 'Кіровоградська обл.', 40: 'Севастополь',
+  43: 'Крим', 46: 'Львівська обл.', 48: 'Миколаївська обл.', 51: 'Одеська обл.', 53: 'Полтавська обл.', 56: 'Рівненська обл.', 59: 'Сумська обл.',
+  61: 'Тернопільська обл.', 63: 'Харківська обл.', 65: 'Херсонська обл.', 68: 'Хмельницька обл.', 71: 'Черкаська обл.', 74: 'Чернівецька обл.', 77: 'Чернігівська обл.',
+};
+const minWhere = (x) => {
+  const [loc, sys] = [x[5] || '', x[4] || ''];
+  const place = loc.startsWith('UA-') ? UA_REGIONS[loc.slice(3)] || loc : loc === 'UA' ? 'Україна' : loc || '';
+  const dev = /android|ios|iphone|ipad/i.test(sys) ? 'телефон' : sys ? "комп'ютер" : '';
+  return [place, dev].filter(Boolean).join(' · ');
+};
+const hhmm = (t) => new Date(t).toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' });
+function renderMinutes() {
+  const box = $('#dsMin');
+  if (!box) return;
+  const d = minLoad();
+  const site = DEV_STATS.site;
+  const span = MIN_VIEW.hours * 3600e3;
+  const now = Date.now();
+  const rows = (d.rows || []).filter((x) => x[0] >= now - span && (site === 'all' || (site === 'test') === !!x[6]));
+  const seg = `<div class="seg" role="group">${[1, 3, 6, 24].map((h) => `<button type="button" data-mh="${h}" aria-pressed="${h === MIN_VIEW.hours}">${h} год</button>`).join('')}</div>`;
+  const status = minBusy
+    ? 'забираю нові перегляди з GoatCounter…'
+    : [d.at ? `дані на ${hhmm(d.at)}` : '', d.next && d.next > now ? `наступні — не раніше ${hhmm(d.next)}` : ''].filter(Boolean).join(' · ');
+  let content;
+  if (d.error) content = `<p class="warn-box"><b>⚠</b><span>${esc(d.error)}</span></p>`;
+  else content = '';
+  if (!d.at && !(d.rows || []).length) {
+    content += `<p class="note">${minBusy ? 'Перше вивантаження може зайняти до кількох хвилин.' : 'Даних ще немає.'} Щоб GoatCounter зберігав кожен перегляд, у його налаштуваннях сайту (Settings → Individual pageviews) має бути увімкнено збереження окремих переглядів; ключ API — з правом «Export».</p>`;
+  } else if (!rows.length) {
+    content += `<p class="note">За останні ${MIN_VIEW.hours} год переглядів немає.${(d.rows || []).length ? '' : ' Якщо так і лишається, перевірте, чи увімкнено в GoatCounter Settings → Individual pageviews.'}</p>`;
+  } else {
+    content += `<div class="ds-min"><svg class="ds-min__svg" role="img" aria-label="Перегляди сторінок по хвилинах за останні ${MIN_VIEW.hours} год"></svg><div class="ds-tip" hidden></div></div>
+      <h3 class="ds-min__h">Останні перегляди</h3><ol class="ds-feed"></ol>`;
+  }
+  box.innerHTML = `<section class="panel"><div class="panel__head"><h2>Що відкривали — по хвилинах</h2><span class="note">${esc(status)}</span></div>
+    <div class="ds-min__bar">${seg}<span class="note">Точка — один перегляд; наведіть, щоб побачити шлях цього відвідувача.</span></div>${content}</section>`;
+  box.querySelector('.seg').onclick = (e) => {
+    const b = e.target.closest('[data-mh]');
+    if (!b) return;
+    MIN_VIEW.hours = +b.dataset.mh;
+    renderMinutes();
+  };
+  if (rows.length) drawMinutes(box, rows, now - span, now);
+  // Незавершене вивантаження доберемо не раніше ніж за 5 хв, щоб не крутити запити по колу.
+  const due = (d.pending && now - minTried > 5 * 60e3) || (!d.pending && (!d.next || now >= d.next));
+  if (due && !minBusy && store.get(GC_KEY)) {
+    minTried = now;
+    minBusy = minRefresh()
+      .then(() => {
+        const x = minLoad();
+        delete x.error;
+        minSave(x);
+      })
+      .catch((err) => {
+        const x = minLoad();
+        x.error = `Не вдалося отримати перегляди: ${err.message}.`;
+        if (err.perm) x.error += ' Створіть у GoatCounter ключ із правами «Read statistics» і «Export» і введіть його внизу сторінки («Забути ключ API»).';
+        x.next = Date.now() + 10 * 60e3; // не смикаємо GoatCounter частіше
+        minSave(x);
+      })
+      .finally(() => {
+        minBusy = null;
+        renderMinutes();
+      });
+    renderMinutes();
+  }
+}
+function drawMinutes(box, rows, from, to) {
+  const svg = box.querySelector('.ds-min__svg');
+  const tip = box.querySelector('.ds-tip');
+  const feed = box.querySelector('.ds-feed');
+  const W = Math.max(320, svg.parentElement.clientWidth || 720);
+  const L = Math.min(118, W * 0.28), R = 10, T = 6, rowH = 30, H = T + rowH * MIN_ROWS.length + 22;
+  const x = (t) => L + ((W - L - R) * (t - from)) / (to - from);
+  const y = (x) => T + rowH * minRow(x[1]) + rowH / 2;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+  const hours = (to - from) / 3600e3;
+  const step = (hours <= 1 ? 10 : hours <= 3 ? 30 : hours <= 6 ? 60 : 180) * 60e3;
+  let ticks = '';
+  for (let t = Math.ceil(from / step) * step; t <= to; t += step) ticks += `<text class="ds-chart__lbl" x="${x(t)}" y="${H - 4}" text-anchor="middle">${hhmm(t)}</text>`;
+  const draw = (sess) => {
+    const path = sess ? rows.filter((r) => r[3] === sess) : [];
+    svg.innerHTML = `${MIN_ROWS.map(([, name], i) => `<line class="ds-min__grid" x1="${L}" x2="${W - R}" y1="${T + rowH * i + rowH / 2}" y2="${T + rowH * i + rowH / 2}"/><text class="ds-chart__lbl" x="${L - 8}" y="${T + rowH * i + rowH / 2 + 4}" text-anchor="end">${name}</text>`).join('')}${ticks}
+      ${path.length > 1 ? `<polyline class="ds-min__path" points="${path.map((r) => `${x(r[0])},${y(r)}`).join(' ')}"/>` : ''}
+      ${rows.map((r, i) => `<circle class="ds-min__dot${sess ? (r[3] === sess ? ' is-on' : ' is-off') : ''}" data-i="${i}" cx="${x(r[0])}" cy="${y(r)}" r="${r[3] === sess ? 6 : 4.5}"/>`).join('')}`;
+    feed.innerHTML = [...rows]
+      .reverse()
+      .slice(0, 12)
+      .map((r) => {
+        const det = esc(minDetail(r));
+        const link = r[1].startsWith('/p/') ? `<a href="#${esc(r[1])}">${det}</a>` : det;
+        return `<li class="${sess && r[3] === sess ? 'is-on' : ''}"><time>${hhmm(r[0])}</time><span>${MIN_ROWS[minRow(r[1])][1]}</span><span class="ds-feed__det">${link}</span><span class="note">${esc(minWhere(r))}</span></li>`;
+      })
+      .join('');
+  };
+  draw(null);
+  let cur = null;
+  const off = () => {
+    tip.hidden = true;
+    if (cur !== null) draw((cur = null));
+  };
+  svg.onpointermove = (e) => {
+    const c = e.target.closest('circle');
+    if (!c) return off();
+    const r = rows[+c.dataset.i];
+    if (cur !== r[3]) draw((cur = r[3]));
+    const det = minDetail(r);
+    tip.textContent = `${hhmm(r[0])} · ${MIN_ROWS[minRow(r[1])][1]}${det ? ` · ${det}` : ''}${minWhere(r) ? ` · ${minWhere(r)}` : ''}`;
+    tip.hidden = false;
+    const b = svg.parentElement.getBoundingClientRect();
+    tip.style.left = `${Math.min(b.width - tip.offsetWidth, Math.max(0, e.clientX - b.left - tip.offsetWidth / 2))}px`;
+    tip.style.top = `${Math.max(0, e.clientY - b.top - 40)}px`;
+  };
+  svg.onpointerleave = off;
+}
+let minResize;
+addEventListener('resize', () => {
+  clearTimeout(minResize);
+  minResize = setTimeout(() => $('#dsMin .ds-min') && renderMinutes(), 200);
+});
 
 // Висота шапки — щоб «← назад» прилипав одразу під нею (шапка змінюється: фільтри, перенос рядків).
 const topBar = $('.top');

@@ -1069,6 +1069,22 @@ html.is-welcome { overflow: hidden; }
 .ds-chart__col.is-on .ds-chart__bar { opacity: 1; }
 .ds-chart__lbl { fill: var(--muted); font-size: 11px; }
 .ds-tip { position: absolute; top: 48px; background: var(--ink); color: var(--surface); font-size: 12px; padding: 4px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+.ds-min__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.ds-min { position: relative; }
+.ds-min__svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.ds-min__grid { stroke: var(--line); stroke-width: 1; }
+.ds-min__dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
+.ds-min__dot.is-off { fill: var(--line); }
+.ds-min__path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.ds-min .ds-tip { top: 0; }
+.ds-min__h { font-size: 14px; margin: 14px 0 4px; }
+.ds-feed { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+.ds-feed li { display: grid; grid-template-columns: 3.2em 8.5em minmax(0, 1fr) auto; gap: 10px; padding: 6px 4px; border-top: 1px solid var(--line); align-items: baseline; }
+.ds-feed li.is-on { background: var(--accent-soft); }
+.ds-feed time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ds-feed__det { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-feed__det a { color: inherit; }
+@media (max-width: 560px) { .ds-feed li { grid-template-columns: 3.2em minmax(0, 1fr); gap: 0 10px; } .ds-feed li > :not(time) { grid-column: 2; } }
 .ds-key__form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .ds-key__form input { flex: 1; min-width: 220px; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .ds-forget { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
