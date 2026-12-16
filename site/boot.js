@@ -72,6 +72,29 @@
   dark.addEventListener('change', applyTheme);
 })();
 
+// Новорічне оформлення (ny.css, ny.js) — з 15 грудня до 14 січня. Вимикач для всіх — файл ny.json у сховищі даних
+// ({"on": false} — вимкнено), його перемикає пульт; ny.js перевіряє файл при кожному відкритті. Щоб не блимало,
+// останню відповідь пам'ятаємо (nyOff) і, якщо оформлення було вимкнене, до перевірки його не показуємо.
+// На локальному перегляді: ?ny=1 — увімкнути незалежно від дати й файлу, ?ny=0 — вимкнути, ?ny=auto — як на сайті.
+(function () {
+  var h = document.documentElement, force = null, off = false;
+  try {
+    if (['localhost', '127.0.0.1', '[::1]'].indexOf(location.hostname) >= 0) {
+      var q = new URLSearchParams(location.search).get('ny');
+      if (q === 'auto') localStorage.removeItem('ny');
+      else if (q === '0' || q === '1') localStorage.setItem('ny', q);
+      force = localStorage.getItem('ny');
+    }
+    off = localStorage.getItem('nyOff') === '1';
+  } catch (e) {}
+  if (force === '0') return;
+  var d = new Date(), m = d.getMonth(), day = d.getDate();
+  if (force !== '1' && !((m === 11 && day >= 15) || (m === 0 && day <= 14))) return;
+  if (force === '1') h.dataset.nyForce = '1';
+  if (force === '1' || !off) h.dataset.ny = '1';
+  document.write('<link rel="stylesheet" href="ny.css?v=159"><script src="ny.js?v=159" defer></' + 'script>');
+})();
+
 // Дизайн «Цінник» — основний. Старий (звичайний) лишився резервом і вмикається лише на локальному перегляді
 // (localhost): ?ui=classic — увімкнути (запам'ятовується), ?ui=tsinnyk — повернути «Цінник».
 (function () {

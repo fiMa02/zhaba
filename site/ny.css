@@ -1,0 +1,45 @@
+/* Новорічне оформлення (чернетка, лише локальний перегляд) — див. ny.js. Усе прив'язано до :root[data-ny]. */
+
+/* Шапка Діда Мороза виходить за межі SVG жаби */
+:root[data-ny] svg.ts-frog { overflow: visible; }
+:root[data-ny] .ny-hat { transform-origin: 46px 6px; }
+:root[data-ny] .logo:hover .ny-hat { animation: ny-wobble .6s ease-in-out; }
+@keyframes ny-wobble { 30% { transform: rotate(-8deg); } 65% { transform: rotate(5deg); } }
+
+/* ---------- Шапка сайту: ледь помітні сніжинки. Під напівпрозорим кольором шапки — суцільне тло, щоб сніг із тла крізь неї не просвічував ---------- */
+:root[data-ui=tsinnyk][data-ny] .top {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90'%3E%3Cg fill='none' stroke='%232F7D4F' stroke-opacity='.16' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M20 10v20M10 20h20M13 13l14 14M27 13 13 27'/%3E%3Cpath d='M85 50v14M78 57h14M80 52l10 10M90 52 80 62'/%3E%3Cpath d='M55 78v8M51 82h8'/%3E%3C/g%3E%3C/svg%3E") repeat,
+    linear-gradient(var(--top-bg), var(--top-bg)), var(--bg);
+}
+:root[data-ui=tsinnyk][data-theme=dark][data-ny] .top {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M20 10v20M10 20h20M13 13l14 14M27 13 13 27'/%3E%3Cpath d='M85 50v14M78 57h14M80 52l10 10M90 52 80 62'/%3E%3Cpath d='M55 78v8M51 82h8'/%3E%3C/g%3E%3C/svg%3E") repeat,
+    linear-gradient(var(--top-bg), var(--top-bg)), var(--bg);
+}
+
+/* ---------- Сніг: лише на тлі сторінки, позаду карток і тексту ---------- */
+.ny-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: -1; }
+
+/* ---------- Гірлянда під шапкою ---------- */
+.ny-garland { position: absolute; left: 0; right: 0; top: 100%; height: 34px; margin-top: -3px; pointer-events: none; overflow: hidden; }
+.ny-garland svg { display: block; }
+.ny-b ellipse { animation: ny-blink 2.4s ease-in-out infinite; animation-delay: var(--d); filter: drop-shadow(0 0 3px var(--c)); }
+@keyframes ny-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; filter: none; } }
+:root[data-theme=dark] .ny-garland path { stroke: #8a957f; }
+@media (prefers-reduced-motion: reduce) { .ny-b ellipse { animation: none; } }
+
+/* ---------- Відлік до Нового року (лише на головній; відступ згори — щоб не перекривала гірлянда) ---------- */
+:root[data-ny] .ny-count { margin-top: 34px; }
+.top:not(.is-home) ~ .ny-count { display: none; }
+.ny-count__in {
+  display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 16px;
+  background: #1E4D33 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='60'%3E%3Cg fill='%23ffffff' fill-opacity='.12'%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='52' cy='8' r='1.4'/%3E%3Ccircle cx='72' cy='40' r='2.2'/%3E%3Ccircle cx='30' cy='46' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+  color: #F6F2EA; font: 500 15px/1.3 "Golos Text", system-ui, sans-serif;
+}
+.ny-count__tree { font-size: 28px; line-height: 1; }
+.ny-count__txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.ny-count__txt b { color: #F7DC8A; }
+.ny-count__n { font: 700 22px/1 "JetBrains Mono", monospace; color: #F7DC8A; }
+.ny-count__wish { flex-basis: 100%; font-size: 13px; color: #CFE3D3; }
+:root[data-theme=dark] .ny-count__in { background-color: #22402d; }
