@@ -953,10 +953,11 @@ function drawDevStats(hits, total, parts, days, uniq) {
   const by = (re) => ev.filter((h) => re.test(h.key));
   const sum = (list) => list.reduce((s, h) => s + h.count, 0);
   // Список «назва — смужка — число»; смужка відносно найбільшого в списку.
-  const list = (items, empty = 'Поки нічого') => {
+  // wrap — показувати назву повністю, у кілька рядків (пошукові запити), а не обрізати «…».
+  const list = (items, empty = 'Поки нічого', wrap = false) => {
     if (!items.length) return `<p class="note">${empty}</p>`;
     const max = Math.max(...items.map((x) => x.count));
-    return `<ol class="ds-list">${items
+    return `<ol class="ds-list${wrap ? ' ds-list--wrap' : ''}">${items
       .slice(0, 15)
       .map((x) => `<li><span class="ds-list__name">${x.label}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="ds-list__bar"><i style="width:${Math.max(2, (x.count / max) * 100)}%"></i></span><b>${n(x.count)}</b></li>`)
       .join('')}</ol>`;
@@ -1037,8 +1038,8 @@ function drawDevStats(hits, total, parts, days, uniq) {
       ${hasSeries && days > 1 ? panel('Пошуки по днях', bars(edgeLabels(searchDays, every), 'Пошуки по днях', { small: true })) : ''}
       ${hasSeries && days > 1 ? panel('Не знайшли по днях', bars(edgeLabels(missDays, every), 'Пошуки без результату по днях', { small: true }), 'пошуки без результату') : ''}
       ${hasSeries && days > 1 ? panel('Перегляди товарів по днях', bars(edgeLabels(productDays, every), 'Перегляди карток товарів по днях', { small: true })) : ''}
-      ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає'), 'чого бракує в каталозі')}
-      ${panel('Популярні запити', list(searches))}
+      ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає', true), 'чого бракує в каталозі')}
+      ${panel('Популярні запити', list(searches, undefined, true))}
       ${panel('Товари', list(products))}
       ${panel('Сторінки', list(pages))}
       ${panel('Місто й мережа', list(places), 'з чим відкривали сайт')}
@@ -1146,13 +1147,13 @@ async function gcCsv(r) {
 function minRows(text) {
   const [head, ...lines] = parseCsv(text);
   if (!head) return [];
-  const col = Object.fromEntries(head.map((h, i) => [h.replace(/^\d+,/, ''), i]));
+  const col = Object.fromEntries(head.map((h, i) => [h.replace(/^\d+,?/, ''), i]));
   if (col.Path == null || col.Date == null) throw new Error('GoatCounter змінив формат вивантаження');
   const out = [];
   for (const l of lines) {
     if (l.length < head.length) continue;
     if (+l[col.Bot] > 0) continue;
-    const raw = l[col.Path], event = l[col.Event] === 'true';
+    const raw = l[col.Path], event = l[col.Event] === 'true' || l[col.Event] === '1';
     const path = gcStrip(raw);
     if (event && !/^(search|barcode)(-miss)?\//.test(path)) continue;
     const t = Date.parse(l[col.Date]);

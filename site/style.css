@@ -1054,6 +1054,7 @@ html.is-welcome { overflow: hidden; }
 .ds-list__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-list__name small { color: var(--muted); margin-left: 6px; }
 .ds-list__name a { color: inherit; }
+.ds-list--wrap .ds-list__name { white-space: normal; overflow-wrap: anywhere; }
 .ds-list__bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .ds-list__bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .ds-list b { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2.5em; text-align: right; }
