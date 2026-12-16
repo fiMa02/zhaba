@@ -1107,6 +1107,15 @@ async function gcRaw(path, { method = 'GET', body } = {}) {
   if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
   return r;
 }
+// Помилка з текстом від GoatCounter ({"error": "…"}), щоб було видно причину, а не лише код.
+async function gcFail(r) {
+  let msg = '';
+  try {
+    const j = JSON.parse(await r.text());
+    msg = j.error || (j.errors && JSON.stringify(j.errors)) || '';
+  } catch {}
+  return new Error(`GoatCounter відповів ${r.status}${msg ? ` (${String(msg).slice(0, 200)})` : ''}`);
+}
 // CSV з лапками ("a ""b"", c") — у назвах товарів бувають коми й лапки.
 function parseCsv(text) {
   const rows = [];
@@ -1161,12 +1170,12 @@ async function minRefresh() {
   const d = minLoad();
   if (!d.pending && d.next && Date.now() < d.next) return;
   if (!d.pending) {
-    const r = await gcRaw('/export', { method: 'POST', body: d.last ? { start_from_hit_id: d.last } : {} });
+    const r = await gcRaw('/export', { method: 'POST', body: { format: 'csv', ...(d.last ? { start_from_hit_id: d.last } : {}) } });
     if (r.status === 429) {
       d.next = Date.now() + gcWaitMs(await r.text());
       return minSave(d);
     }
-    if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+    if (!r.ok) throw await gcFail(r);
     const ex = await r.json();
     Object.assign(d, { pending: ex.id, next: Date.now() + 3600e3 + 5000 });
     minSave(d);
@@ -1179,7 +1188,7 @@ async function minRefresh() {
       d.pending = null;
       return minSave(d);
     }
-    if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+    if (!r.ok) throw await gcFail(r);
     ex = await r.json();
     if (ex.finished_at) break;
     await sleepMs(3000);
@@ -1196,7 +1205,7 @@ async function minRefresh() {
     d.pending = null; // файл уже видалено (GoatCounter тримає їх добу) — наступне вивантаження почнеться з того ж місця
     return minSave(d);
   }
-  if (!r.ok) throw new Error(`GoatCounter відповів ${r.status}`);
+  if (!r.ok) throw await gcFail(r);
   const fresh = minRows(await gcCsv(r));
   const since = Date.now() - MIN_KEEP;
   const seen = new Set((d.rows || []).map((x) => `${x[0]}|${x[1]}|${x[3]}`));
