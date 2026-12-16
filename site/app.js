@@ -1117,6 +1117,23 @@ async function gcRaw(path, { method = 'GET', body } = {}) {
   if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
   return r;
 }
+// Запуск вивантаження — через Worker відгуків (FB_URL/gc-export), не напряму: GoatCounter дозволяє 1 запит на годину до
+// /api/v0/export і рахує туди попередню перевірку CORS (OPTIONS), яку браузер робить перед запитом із ключем, — тож напряму
+// запуск не проходить ніколи. Worker робить один справжній запит і віддає відповідь GoatCounter як є.
+async function gcExportStart(last) {
+  const gcKey = store.get(GC_KEY);
+  if (!gcKey) throw Object.assign(new Error('Немає ключа API'), { auth: true });
+  let r;
+  try {
+    r = await fetch(`${FB_URL}/gc-export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gcKey, ...(last ? { start_from_hit_id: last } : {}) }) });
+  } catch (err) {
+    throw Object.assign(new Error(`немає зв'язку з Worker'ом відгуків (запуск вивантаження: ${err.message})`), { net: true });
+  }
+  if (r.status === 401) throw new Error('ключ API не підходить');
+  if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
+  if (r.status === 404) throw new Error("у Worker'і відгуків ще немає адреси /gc-export — розгорніть новий код (cloudflare/feedback-worker.js)");
+  return r;
+}
 // Помилка з текстом від GoatCounter ({"error": "…"}), щоб було видно причину, а не лише код.
 async function gcFail(r) {
   let msg = '';
@@ -1180,7 +1197,7 @@ async function minRefresh() {
   const d = minLoad();
   if (!d.pending && d.next && Date.now() < d.next) return;
   if (!d.pending) {
-    const r = await gcRaw('/export', { method: 'POST', body: { format: 'csv', ...(d.last ? { start_from_hit_id: d.last } : {}) } });
+    const r = await gcExportStart(d.last);
     if (r.status === 429) {
       d.next = Date.now() + gcWaitMs(await r.text());
       return minSave(d);
