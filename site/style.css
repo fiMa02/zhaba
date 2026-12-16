@@ -724,7 +724,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 .umap__week { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: auto; }
 /* На головній мапа — на всю ширину панелі */
 .home-map .umap, .home-map .umap__legend, .home-map .umap__weeks { max-width: none; }
-.today-group .section-head h2 small { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 4px; }
+.today-group .section-head h2 small, .promo-group .section-head h2 small { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 4px; }
 /* Кнопка «Угору» */
 .to-top {
   position: fixed; z-index: 29; right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
@@ -1187,3 +1187,9 @@ html:not(.age-ok) .promo-tile.card--18 .age-badge { left: 50%; top: 32%; bottom:
 @media (max-width: 600px) { .seo-product { grid-template-columns: 1fr; } .seo-product__img { width: 100%; height: 220px; } }
 /* Алкоголь: до підтвердження віку текст розмитий (далі сайт сам покаже запит віку) */
 html:not(.age-ok) .seo[data-adult] { filter: blur(8px); user-select: none; }
+/* Сторінка акції: розділи-кнопки для переходу до розділу */
+.promo-jump { margin: 14px 0 0; }
+.promo-jump .chip { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; }
+.promo-jump .chip small { color: var(--muted); margin-left: 2px; }
+.promo-group { scroll-margin-top: calc(var(--top-h, 70px) + 48px); } /* + закріплена «← Головна» */
+@media (max-width: 560px) { .promo-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; } .promo-jump::-webkit-scrollbar { display: none; } .promo-jump .chip { flex: none; white-space: nowrap; } }

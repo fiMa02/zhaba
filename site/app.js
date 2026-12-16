@@ -4038,7 +4038,31 @@ async function renderPromos(slug) {
       <h1 class="page-title">${esc(pr.title)}</h1>
       <p class="note">${ended ? `Акція скінчилась ${fmtDate(parseDate(pr.until), false)}.` : pr.until ? `Діє ${promoUntil(pr)} включно.` : ''} ${items.length} ${plural(items.length, 'товар', 'товари', 'товарів')} у магазині АТБ у місті ${esc(state.city.name)}. <a href="https://www.atbmarket.com/promo/${esc(pr.slug)}" target="_blank" rel="noopener">Відкрити на atbmarket.com ↗</a></p>
     </div></div>
-    ${items.length ? `<div class="grid">${items.map((p) => card(p)).join('')}</div>` : '<div class="empty"><b>🏷️</b>У цьому місті товарів цієї акції зараз немає</div>'}`;
+    ${items.length ? promoGroupsHtml(items) : '<div class="empty"><b>🏷️</b>У цьому місті товарів цієї акції зараз немає</div>'}`;
+  for (const b of app.querySelectorAll('[data-jump]')) b.onclick = () => document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth' });
+}
+// Товари акції — за розділами каталогу (у порядку каталогу), усередині — найбільші знижки першими;
+// угорі — розділи-кнопки для переходу. Один розділ — без заголовків.
+function promoGroupsHtml(items) {
+  const order = (g) => (GROUPS.has(g) ? [...GROUPS.keys()].indexOf(g) : GROUPS.size);
+  const byGroup = new Map();
+  for (const p of items) {
+    const g = p.group || 'Інше';
+    if (!byGroup.has(g)) byGroup.set(g, []);
+    byGroup.get(g).push(p);
+  }
+  const groups = [...byGroup].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b, 'uk'));
+  if (groups.length < 2) return `<div class="grid">${items.map((p) => card(p)).join('')}</div>`;
+  const icon = (g) => GROUPS.get(g) || '📦';
+  return `<nav class="chips promo-jump" aria-label="Розділи акції">${groups.map(([g, xs], i) => `<button type="button" class="chip" data-jump="pg-${i}">${icon(g)} ${esc(g)} <small>${xs.length}</small></button>`).join('')}</nav>
+    ${groups
+      .map(
+        ([g, xs], i) => `<section class="promo-group" id="pg-${i}">
+          <div class="section-head"><h2>${icon(g)} ${esc(g)} <small>${xs.length}</small></h2></div>
+          <div class="grid">${xs.map((p) => card(p)).join('')}</div>
+        </section>`,
+      )
+      .join('')}`;
 }
 
 function renderToday(tab) {
