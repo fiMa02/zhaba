@@ -1104,7 +1104,15 @@ async function gcRaw(path, { method = 'GET', body } = {}) {
   const wait = gcLast + 350 - Date.now();
   if (wait > 0) await sleepMs(wait);
   gcLast = Date.now();
-  const r = await fetch(`${GC_API}${path}`, { method, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  let r;
+  try {
+    r = await fetch(`${GC_API}${path}`, { method, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  } catch (err) {
+    // «Failed to fetch» — запит не дійшов або обірвався (мережа, блокувальник, закрита вкладка). Пишемо, на якому кроці, —
+    // і позначаємо як тимчасове: хвилинна статистика повторить за хвилину, не чекаючи 10 хв.
+    const step = /\/download$/.test(path) ? 'завантаження файлу вивантаження' : /^\/export\/\d+/.test(path) ? 'перевірка, чи готове вивантаження' : path === '/export' ? 'запуск вивантаження' : path;
+    throw Object.assign(new Error(`немає зв'язку з GoatCounter (${step}: ${err.message})`), { net: true });
+  }
   if (r.status === 401) throw new Error('ключ API не підходить');
   if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
   return r;
@@ -1299,7 +1307,11 @@ function renderMinutes() {
         const x = minLoad();
         x.error = `Не вдалося отримати перегляди: ${err.message}.`;
         if (err.perm) x.error += ' Створіть у GoatCounter ключ із правами «Read statistics» і «Export» і введіть його внизу сторінки («Забути ключ API»).';
-        x.next = Date.now() + 10 * 60e3; // не смикаємо GoatCounter частіше
+        if (err.net) {
+          // Обрив зв'язку — повторюємо за хвилину; незавершене вивантаження (x.pending) лишається, його й доберемо.
+          if (x.pending) minTried = Date.now() - 4 * 60e3;
+          else x.next = Date.now() + 60e3;
+        } else x.next = Date.now() + 10 * 60e3; // не смикаємо GoatCounter частіше
         minSave(x);
       })
       .finally(() => {
