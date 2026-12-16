@@ -3212,7 +3212,7 @@ function skinProduct(p) {
       ${row('Мінімум за 30 днів', p.min30 ? fmtPrice(p.min30) : null)}
       ${row('Акція діє до', p.until ? fmtDate(parseDate(p.until), false) : null)}
       ${row('Заявлена знижка', tsPct(p))}
-      ${row('Чесна знижка', h != null ? `−${h}%` : null, { ok: 'ts-good', mild: 'ts-mild', bad: 'ts-bad' }[verdict])}
+      ${row('Чесна знижка', h == null ? null : h > 0 ? `−${h}%` : h < 0 ? `+${-h}%` : '0%', { ok: 'ts-good', mild: 'ts-mild', bad: 'ts-bad' }[verdict])}
       ${box ? `<p>${box.querySelector('span')?.innerHTML || ''}</p>` : `<p>${{ ok: '«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.', mild: '«Стара» ціна на цінику трохи вища, ніж товар реально коштував до акції, але знижка все одно помітна.', bad: '«Стара» ціна на цінику вища, ніж товар реально коштував до акції.' }[verdict]}</p>`}
       <span class="ts-stamp">${{ ok: 'ЧЕСНО', mild: 'ПРИКРАШЕНО', bad: 'ЗАВИЩЕНО' }[verdict]}</span>`;
     if (box) box.replaceWith(proto);
