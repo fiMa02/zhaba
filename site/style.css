@@ -555,6 +555,7 @@ button:hover, .btn:hover { border-color: var(--accent); }
 .product__price .price { font-size: 36px; }
 .product__price .old { font-size: 16px; }
 .product__label { display: inline-block; background: var(--sale-soft); color: var(--sale); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+.product__label--new { background: var(--good-soft); color: var(--good); }
 .product__promo { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
 .product__actions { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 

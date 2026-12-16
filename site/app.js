@@ -4238,12 +4238,16 @@ const RANGES = [
 
 // Мітки з сайту АТБ: знижка («-20% до 27.10») і рекламні кампанії, які на АТБ мають лише
 // короткий значок («DC») з підказкою («Безмежний всесвіт DC») — показуємо підказку.
+// Значок «new» на АТБ теж має підказку, але це загальна реклама інтернет-магазину («з'явилося ще більше нових товарів…»),
+// а не кампанія, — показуємо коротко «Новинка».
 const KNOWN_HINTS = { DC: 'Безмежний всесвіт DC' }; // для даних, зібраних до появи поля labels
 function labelsHtml(p) {
   const labels = p.labels || (p.label ? [{ text: p.label, hint: KNOWN_HINTS[p.label] }] : []);
   return labels
     .map((l) =>
-      l.hint
+      /^new$/i.test(l.text?.trim())
+        ? '<span class="product__label product__label--new">Новинка</span>'
+        : l.hint
         ? `<span class="product__promo" title="Рекламна кампанія АТБ">🎁 ${esc(l.hint)}</span>`
         : `<span class="product__label">${esc(l.text)}</span>`,
     )
