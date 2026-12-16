@@ -1087,6 +1087,7 @@ const MIN_KEEP = 7 * 86400e3;
 const MIN_VIEW = { hours: 3 };
 let minBusy = null;
 let minTried = 0;
+let minWake;
 const minLoad = () => {
   try {
     return JSON.parse(store.get(GC_MIN)) || {};
@@ -1260,7 +1261,14 @@ function renderMinutes() {
   if (d.error) content = `<p class="warn-box"><b>⚠</b><span>${esc(d.error)}</span></p>`;
   else content = '';
   if (!d.at && !(d.rows || []).length) {
-    content += `<p class="note">${minBusy ? 'Перше вивантаження може зайняти до кількох хвилин.' : 'Даних ще немає.'} Щоб GoatCounter зберігав кожен перегляд, у його налаштуваннях сайту (Settings → Individual pageviews) має бути увімкнено збереження окремих переглядів; ключ API — з правом «Export».</p>`;
+    const hint = 'Щоб GoatCounter зберігав кожен перегляд, у його налаштуваннях сайту (Settings → Individual pageviews) має бути увімкнено збереження окремих переглядів; ключ API — з правом «Export».';
+    content += `<p class="note">${
+      minBusy
+        ? 'Забираю перші перегляди з GoatCounter — це може зайняти до кількох хвилин.'
+        : d.next > now
+          ? `GoatCounter дозволяє одне вивантаження на годину — перше буде о ${hhmm(d.next)}. Якщо сторінка буде відкрита, вона забере дані сама; інакше — коли відкриєте її після цього часу.`
+          : `Даних ще немає. ${hint}`
+    }</p>`;
   } else if (!rows.length) {
     content += `<p class="note">За останні ${MIN_VIEW.hours} год переглядів немає.${(d.rows || []).length ? '' : ' Якщо так і лишається, перевірте, чи увімкнено в GoatCounter Settings → Individual pageviews.'}</p>`;
   } else {
@@ -1298,7 +1306,12 @@ function renderMinutes() {
         renderMinutes();
       });
     renderMinutes();
+    return;
   }
+  // Поки сторінка відкрита — самі повторимо, щойно GoatCounter дозволить (або щоб добрати незавершене вивантаження).
+  clearTimeout(minWake);
+  const wake = d.pending ? minTried + 5 * 60e3 : d.next;
+  if (!minBusy && wake > now && store.get(GC_KEY)) minWake = setTimeout(() => $('#dsMin') && renderMinutes(), Math.min(wake - now + 2000, 2 ** 31 - 1));
 }
 function drawMinutes(box, rows, from, to) {
   const svg = box.querySelector('.ds-min__svg');
