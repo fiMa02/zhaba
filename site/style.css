@@ -555,6 +555,7 @@ button:hover, .btn:hover { border-color: var(--accent); }
 .product__price .price { font-size: 36px; }
 .product__price .old { font-size: 16px; }
 .product__label { display: inline-block; background: var(--sale-soft); color: var(--sale); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+.product__label--new { background: var(--good-soft); color: var(--good); }
 .product__promo { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
 .product__actions { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
@@ -635,7 +636,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 }
 
 /* Список покупок */
-.cart-link svg, .cart-btn svg, .cart-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cart-link svg, .cart-btn svg, .cart-toggle svg, .share-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .cart-link__n { background: var(--accent); }
 .cart-link[aria-current] { color: var(--accent); }
 .cart-link[aria-current] svg { fill: none; }
@@ -723,7 +724,7 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 .umap__week { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: auto; }
 /* На головній мапа — на всю ширину панелі */
 .home-map .umap, .home-map .umap__legend, .home-map .umap__weeks { max-width: none; }
-.today-group .section-head h2 small { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 4px; }
+.today-group .section-head h2 small, .promo-group .section-head h2 small { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 4px; }
 /* Кнопка «Угору» */
 .to-top {
   position: fixed; z-index: 29; right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
@@ -1022,7 +1023,7 @@ html.is-welcome { overflow: hidden; }
 .ny__add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 @media (max-width: 560px) {
   .ny__list li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
-  .ny__list a { grid-column: 1; grid-row: 2; font-size: 13px; }
+  .ny__list .ny__what { grid-column: 1; grid-row: 2; font-size: 13px; }
   .ny__list b { grid-row: 1 / 3; grid-column: 2; align-self: center; }
 }
 
@@ -1030,16 +1031,31 @@ html.is-welcome { overflow: hidden; }
 .atbcard--multi { color: color-mix(in oklab, #7b3fd1 80%, var(--ink)); background: color-mix(in oklab, #7b3fd1 12%, transparent); }
 /* Новорічний кошик: страви й позначки знижок */
 .ny__h { margin: 14px 0 8px; font-size: 15px; }
-.ny__dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
-.ny__dish { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.ny__h small { font-weight: 400; font-size: 13px; }
+.ny__dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; align-items: start; }
+.ny__dish { border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.ny__dish summary { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.ny__dish summary::-webkit-details-marker { display: none; }
+.ny__dish summary span::before { content: '▸ '; color: var(--muted); }
+.ny__dish[open] summary span::before { content: '▾ '; }
 .ny__dish b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ny__parts { list-style: none; margin: 0; padding: 0 12px 8px; }
+.ny__parts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 5px 0; border-top: 1px dashed var(--line); font-size: 13px; }
+.ny__parts small { grid-column: 1; color: var(--muted); }
+.ny__parts b { grid-column: 2; grid-row: 1 / 3; align-self: center; font-weight: 600; }
+.ny__parts .chain { font-size: 11px; margin: 0 0 0 4px; }
+.ny__what { display: grid; min-width: 0; }
+.ny__what small { color: var(--muted); font-size: 12px; }
 .ny__list b { display: grid; justify-items: end; }
 .ny__tag { font-size: 11px; font-weight: 700; color: color-mix(in oklab, #7b3fd1 80%, var(--ink)); }
 .ny__tag--card { color: var(--good); }
 
 /* ---------- Статистика сайту для власника (#/dev/stats) ---------- */
 .ds-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.ds-ext { margin-left: auto; font-size: 13px; color: var(--muted); }
+.ds-ext { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.ds-ext a { color: inherit; }
+.ds-refresh { font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.ds-refresh:disabled { opacity: .5; cursor: progress; }
 .ds-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
 .ds-tile { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 14px 16px; display: grid; gap: 2px; }
 .ds-tile b { font-size: 28px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -1050,20 +1066,55 @@ html.is-welcome { overflow: hidden; }
 .ds-list__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-list__name small { color: var(--muted); margin-left: 6px; }
 .ds-list__name a { color: inherit; }
+.ds-list--wrap .ds-list__name { white-space: normal; overflow-wrap: anywhere; }
 .ds-list__bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .ds-list__bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .ds-list b { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2.5em; text-align: right; }
 .panel:has(> .ds-chart) { position: relative; }
-.ds-chart { display: block; width: 100%; height: 180px; overflow: visible; }
+.ds-chart { display: block; width: 100%; height: 160px; overflow: visible; }
+.ds-chart--small { height: 110px; }
+.ds-axis { position: relative; height: 18px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.ds-axis span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.ds-axis .is-first { transform: none; left: 0 !important; }
+.ds-axis .is-last { transform: translateX(-100%); left: 100% !important; }
 .ds-chart__base { stroke: var(--line); stroke-width: 1; }
 .ds-chart__hit { fill: transparent; }
 .ds-chart__bar { fill: var(--accent); opacity: .85; }
 .ds-chart__col.is-on .ds-chart__bar { opacity: 1; }
 .ds-chart__lbl { fill: var(--muted); font-size: 11px; }
 .ds-tip { position: absolute; top: 48px; background: var(--ink); color: var(--surface); font-size: 12px; padding: 4px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+.ds-min__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.ds-min { position: relative; }
+.ds-min__svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+.ds-min__grid { stroke: var(--line); stroke-width: 1; }
+.ds-min__dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
+.ds-min__dot.is-off { fill: var(--line); }
+.ds-min__path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.ds-min .ds-tip { top: 0; }
+.ds-min__h { font-size: 14px; margin: 14px 0 4px; }
+.ds-feed { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+.ds-feed li { display: grid; grid-template-columns: 3.2em 8.5em minmax(0, 1fr) auto; gap: 10px; padding: 6px 4px; border-top: 1px solid var(--line); align-items: baseline; }
+.ds-feed li.is-on { background: var(--accent-soft); }
+.ds-feed time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ds-feed__det { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-feed__det a { color: inherit; }
+@media (max-width: 560px) { .ds-feed li { grid-template-columns: 3.2em minmax(0, 1fr); gap: 0 10px; } .ds-feed li > :not(time) { grid-column: 2; } }
 .ds-key__form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .ds-key__form input { flex: 1; min-width: 220px; font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .ds-forget { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+
+/* Акції АТБ: смужка на головній, список акцій і сторінка акції */
+.promo-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 240px); gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.promo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 12px 0; }
+.promo-tile { display: grid; gap: 4px; align-content: start; padding: 10px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); color: inherit; text-decoration: none; border: 1px solid transparent; scroll-snap-align: start; }
+.promo-tile:hover { border-color: var(--good); }
+/* Банери акцій АТБ — 1000×515: рамка тих самих пропорцій, банер повністю (contain — якщо трапиться інший розмір) */
+.promo-tile img { width: 100%; aspect-ratio: 1000 / 515; object-fit: contain; border-radius: 10px; background: var(--line); }
+.promo-tile__title { font-weight: 700; line-height: 1.25; }
+.promo-head { display: flex; gap: 16px; align-items: center; margin: 8px 0 14px; }
+.promo-head img { width: min(320px, 45%); aspect-ratio: 1000 / 515; object-fit: contain; border-radius: 12px; }
+.promo-head .page-title { margin: 0 0 4px; }
+@media (max-width: 600px) { .promo-head { flex-direction: column; align-items: stretch; } .promo-head img { width: 100%; } }
 
 /* Відгуки: кнопка «Написати нам» у шапці, вікно з формою і список для власника (#/dev/feedback) */
 #fbLink svg { fill: none; }
@@ -1122,3 +1173,41 @@ html:not(.age-ok) .ts-sug__item.card--18 > :is(img, span, b) { filter: blur(6px)
 .fb-item--read { opacity: 0.6; }
 .fb-item--read:hover { opacity: 1; }
 .fb-item__new { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+.promo-tile { position: relative; }
+html:not(.age-ok) .promo-tile.card--18 > :is(img, span:not(.age-badge)) { filter: blur(10px); user-select: none; }
+html:not(.age-ok) .promo-tile.card--18 .age-badge { left: 50%; top: 32%; bottom: auto; transform: translate(-50%, -50%); font-size: 15px; padding: 8px 12px; }
+.promo-tile .age-badge { left: 18px; bottom: auto; top: 18px; }
+
+/* Сторінка товару для пошуковиків (/p/<id>/, .github/seo/build.mjs): текст про товар у #app, поки вантажиться сайт */
+.seo { padding: 12px 0 24px; }
+.seo h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; }
+.seo h2 { font-size: 18px; margin: 24px 0 10px; }
+.seo-crumbs { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+.seo-product { display: grid; grid-template-columns: 200px 1fr; gap: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; }
+.seo-product__img { width: 200px; height: 200px; object-fit: contain; background: #fff; border-radius: 12px; }
+.seo-meta { color: var(--muted); margin: 0 0 10px; }
+.seo-price { font-size: 28px; font-weight: 700; margin: 0 0 12px; }
+.seo-price small { font-size: 14px; font-weight: 400; color: var(--muted); }
+.seo-price s { font-size: 17px; color: var(--muted); font-weight: 400; }
+.seo-sale { color: var(--sale); }
+.seo-box { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); margin: 0 0 14px; }
+.seo-spark { width: 100%; height: 120px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seo-spark path { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.seo-facts { padding-left: 20px; }
+.seo-cities { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seo-cities li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); }
+.seo-cities li:first-child { border-top: 0; }
+.seo-scroll { overflow-x: auto; margin-top: 12px; }
+.seo-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.seo-table th, .seo-table td { padding: 7px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.seo-table td { min-width: 150px; }
+.seo-table small { color: var(--muted); font-weight: 400; }
+@media (max-width: 600px) { .seo-product { grid-template-columns: 1fr; } .seo-product__img { width: 100%; height: 220px; } }
+/* Алкоголь: до підтвердження віку текст розмитий (далі сайт сам покаже запит віку) */
+html:not(.age-ok) .seo[data-adult] { filter: blur(8px); user-select: none; }
+/* Сторінка акції: розділи-кнопки для переходу до розділу */
+.promo-jump { margin: 14px 0 0; }
+.promo-jump .chip { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; }
+.promo-jump .chip small { color: var(--muted); margin-left: 2px; }
+.promo-group { scroll-margin-top: calc(var(--top-h, 70px) + 48px); } /* + закріплена «← Головна» */
+@media (max-width: 560px) { .promo-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; } .promo-jump::-webkit-scrollbar { display: none; } .promo-jump .chip { flex: none; white-space: nowrap; } }

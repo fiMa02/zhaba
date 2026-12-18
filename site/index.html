@@ -4,100 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Жаба — трекер супермаркетів</title>
-  <meta name="description" content="Жаба — трекер супермаркетів: історія цін, пошук товарів, графік зміни ціни й перевірка акцій.">
+  <meta name="description" content="Жаба — трекер супермаркетів: історія цін АТБ у 136 містах, пошук товарів, графік зміни ціни й перевірка, чи справжня знижка.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Жаба — трекер супермаркетів">
+  <meta property="og:title" content="Жаба — трекер супермаркетів">
+  <meta property="og:description" content="Трекер супермаркетів: історія цін АТБ у 136 містах. Чи справжня знижка — видно одразу.">
+  <meta property="og:url" content="https://zhaba.in.ua/">
+  <meta property="og:image" content="https://zhaba.in.ua/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#d3f0d9">
-  <script>
-    // Фіксований масштаб: iOS Safari ігнорує user-scalable=no, тож щипок гасимо вручну.
-    ['gesturestart', 'gesturechange'].forEach(function (t) {
-      document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
-    });
-    // Переїзд зі старої адреси (fima02.github.io/pricetrail): сторінка-переадресація там передає збережене в браузері
-    // (обране, список покупок, місто, налаштування) у #move=… — переносимо, не перезаписуючи вже наявного тут.
-    (function () {
-      if (location.hash.indexOf('#move=') !== 0) return;
-      var to = '';
-      try {
-        var bin = atob(location.hash.slice(6).replace(/-/g, '+').replace(/_/g, '/'));
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        var d = JSON.parse(new TextDecoder().decode(bytes));
-        for (var k in d.s || {}) if (localStorage.getItem(k) == null) localStorage.setItem(k, d.s[k]);
-        to = d.h || '';
-      } catch (e) {}
-      history.replaceState(null, '', location.pathname + location.search + to);
-    })();
-    // http → https разом зі збереженим: для браузера це різні сайти. Поки GitHub не видав сертифікат домену,
-    // https не відповідає — лишаємось на http; коли запрацює — переходимо й переносимо дані (як вище, через #move=).
-    (function () {
-      if (location.protocol !== 'http:' || location.hostname !== 'zhaba.in.ua' || !window.fetch) return;
-      fetch('https://zhaba.in.ua/manifest.webmanifest', { mode: 'no-cors', cache: 'no-store' }).then(function () {
-        var s = {};
-        try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i), v = localStorage.getItem(k); if (v != null && v.length < 100000) s[k] = v; } } catch (e) {}
-        var to = 'https://zhaba.in.ua' + location.pathname + location.search;
-        if (Object.keys(s).length) {
-          var bytes = new TextEncoder().encode(JSON.stringify({ s: s, h: location.hash }));
-          var bin = '';
-          for (var j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j]);
-          to += '#move=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        } else to += location.hash;
-        location.replace(to);
-      }).catch(function () {});
-    })();
-  </script>
-  <script>
-    // Тема: 'light' / 'dark' — вибір користувача, інакше як у системі. Ставимо до першого малювання.
-    (function () {
-      var dark = matchMedia('(prefers-color-scheme: dark)');
-      window.applyTheme = function () {
-        var t = null;
-        try { t = localStorage.getItem('theme'); } catch (e) {}
-        var on = t === 'dark' || (t !== 'light' && dark.matches);
-        document.documentElement.dataset.theme = on ? 'dark' : 'light';
-        document.querySelector('meta[name=theme-color]').content = on ? '#122e1b' : '#d3f0d9';
-      };
-      applyTheme();
-      dark.addEventListener('change', applyTheme);
-    })();
-    // Дизайн «Цінник» — основний. Старий (звичайний) лишився резервом і вмикається лише на локальному перегляді
-    // (localhost): ?ui=classic — увімкнути (запам'ятовується), ?ui=tsinnyk — повернути «Цінник».
-    (function () {
-      var u = 'tsinnyk';
-      if (['localhost', '127.0.0.1', '[::1]'].indexOf(location.hostname) >= 0) {
-        var q = new URLSearchParams(location.search).get('ui');
-        try {
-          if (q === 'classic' || q === '0') localStorage.setItem('ui', 'classic');
-          else if (q != null) localStorage.removeItem('ui');
-          if (localStorage.getItem('ui') === 'classic') u = 'classic';
-        } catch (e) {}
-      }
-      if (u !== 'tsinnyk') return;
-      var h = document.documentElement;
-      h.dataset.ui = u;
-      // Тема — та сама, що й на звичайному сайті (світла / темна / як у системі); міняємо лише колір смужки браузера.
-      var base = window.applyTheme;
-      window.applyTheme = function () {
-        base();
-        document.querySelector('meta[name=theme-color]').content = h.dataset.theme === 'dark' ? '#181915' : '#F6F2EA';
-      };
-      applyTheme();
-      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
-      document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">' +
-        '<link rel="stylesheet" href="skin-tsinnyk.css?v=140">');
-    })();
-  </script>
+  <!-- Політика безпеки: скрипти — лише з цього сайту, жодних вбудованих;
+       з'єднання — лише з сайтом, сховищем даних (data.zhaba.in.ua), лічильником GoatCounter і прийомом відгуків (Cloudflare Worker). Додаючи новий сторонній сервіс, допишіть його сюди. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; connect-src 'self' https://zhaba.in.ua https://fima02.goatcounter.com https://zhaba-feedback.manachin-02-aaa.workers.dev https://data.zhaba.in.ua; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <script src="boot.js?v=163"></script>
   <link rel="canonical" href="https://zhaba.in.ua/">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <!-- PNG — для Google (значок у результатах пошуку: розмір, кратний 48 px) -->
+  <link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=140">
+  <link rel="stylesheet" href="style.css?v=163">
 </head>
 <body>
   <header class="top">
     <div class="wrap top__row">
-      <a href="#/" class="logo" aria-label="Жаба — на головну"><img src="icon.svg" alt="" width="32" height="32"><span><b>Жаба</b><small>щоб жаба не душила</small></span></a>
+      <a href="#/" class="logo" aria-label="Жаба — на головну"><img src="icon.svg" alt="" width="32" height="32"><span><b>Жаба</b> <small>щоб жаба не душила</small></span></a>
       <div class="top__actions">
         <a href="#/settings" class="place-chip" id="placeChip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="cityName"></span><span id="chainName" class="chain" hidden></span></a>
         <a href="#/feedback" class="fav-link" id="fbLink" aria-label="Написати нам" title="Написати нам"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2Z"/><path d="M8 8h8M8 12h5"/></svg></a>
@@ -161,10 +98,10 @@
   <footer class="wrap foot">
     <p id="updated"></p>
     <p>Ціни зібрано для одного магазину в кожному місті; в інших магазинах можуть відрізнятися.</p>
-    <p><a href="#/privacy">Конфіденційність</a></p>
+    <p><a href="catalog/">Усі товари</a> · <a href="#/privacy">Конфіденційність</a></p>
   </footer>
 
   <!-- ?v= — та сама версія, що CACHE у sw.js: старий HTML ніколи не отримає новий скрипт (і навпаки) -->
-  <script type="module" src="app.js?v=140"></script>
+  <script type="module" src="app.js?v=163"></script>
 </body>
 </html>

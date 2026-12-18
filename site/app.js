@@ -6,6 +6,10 @@ const $ = (sel) => document.querySelector(sel);
 // Сортування живе над сіткою результатів (рядок «Знайдено»), тож з DOM воно то зникає, то повертається — тримаємо посилання.
 const sortEl = document.getElementById('sort');
 const app = $('#app');
+// Сторінки для пошуковиків (/stats/<місто>/, /novorichnyi-koshyk/<місто>/, .github/seo/build.mjs): місто сторінки
+// й чи прокрутити до новорічного кошика (data-scroll="ny"); адресу на #/stats чи #/list уже змінив boot.js.
+const seoCity = app.querySelector('.seo[data-city]')?.dataset.city;
+let seoScroll = app.querySelector('.seo[data-scroll]')?.dataset.scroll;
 const state = { cities: [], chainCities: {}, chain: 'atb', city: null, chains: ['atb'], thrash: [], all: [], products: [], byId: new Map(), meta: null, shown: PAGE, shards: new Map() };
 
 const fmtPrice = (v) => v.toFixed(2).replace('.', ',');
@@ -310,7 +314,9 @@ async function loadCities() {
     });
   }
   const saved = store.get('city');
-  const city = state.cities.find((c) => c.slug === saved) || state.cities.find((c) => c.slug === 'kyiv') || state.cities[0];
+  // Сторінка статистики чи новорічного кошика для пошуковиків (/stats/<місто>/, /novorichnyi-koshyk/<місто>/):
+  // поки людина не вибрала свого міста, показуємо місто сторінки (не запам'ятовуючи його).
+  const city = state.cities.find((c) => c.slug === saved) || state.cities.find((c) => c.slug === seoCity) || state.cities.find((c) => c.slug === 'kyiv') || state.cities[0];
   const chain = store.get('chain');
   state.chain = chainsIn(city.slug).includes(chain) ? chain : 'atb';
   state.city = chainCities().find((c) => c.slug === city.slug);
@@ -509,7 +515,7 @@ function renderSettings(keepScroll = false) {
 // ---------- Конфіденційність ----------
 // Чесний опис того, що сайт зберігає і куди звертається браузер. Оновлювати разом зі змінами в зборі даних
 // (аналітика, нові сторонні сервіси) — і дату PRIVACY_DATE теж.
-const PRIVACY_DATE = '11 грудня 2026';
+const PRIVACY_DATE = '12 грудня 2026';
 function renderPrivacy() {
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Конфіденційність — Жаба';
@@ -534,7 +540,7 @@ function renderPrivacy() {
     <section class="panel">
       <div class="panel__head"><h2>Камера і сповіщення</h2></div>
       ${li([
-        '<b>Камера</b> вмикається лише тоді, коли ви натискаєте «Сканувати штрихкод». Зображення обробляється прямо на пристрої, нікуди не надсилається і не записується. Якщо браузер не вміє розпізнавати штрихкоди сам (Safari, iPhone), сайт завантажує бібліотеку розпізнавання з cdn.jsdelivr.net.',
+        '<b>Камера</b> вмикається лише тоді, коли ви натискаєте «Сканувати штрихкод». Зображення обробляється прямо на пристрої, нікуди не надсилається і не записується. Якщо браузер не вміє розпізнавати штрихкоди сам (Safari, iPhone), сайт завантажує бібліотеку розпізнавання — з цього ж сайту.',
         '<b>Сповіщення</b> надходять лише після вашого дозволу. Перевірка цін іде на вашому пристрої: сайт не знає, хто підписався і що у вас в обраному.',
         '<b>Геолокацію</b> сайт не запитує: місто ви вибираєте самі.',
       ])}
@@ -546,7 +552,6 @@ function renderPrivacy() {
         '<b>GitHub Pages</b> — хостинг сайту й даних про ціни (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
         '<b>Google Fonts</b> — шрифти (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">політика Google</a>);',
         '<b>сайти магазинів</b> — звідти завантажуються фото товарів;',
-        '<b>cdn.jsdelivr.net</b> — лише для сканера штрихкодів на iPhone;',
         '<b>GoatCounter</b> — анонімна статистика (див. нижче);',
         '<b>Cloudflare</b> — лише якщо ви надсилаєте відгук через кнопку «Написати нам»: там зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">політика Cloudflare</a>). Їх читає лише власник сайту.',
       ])}
@@ -559,7 +564,7 @@ function renderPrivacy() {
         '<b>пошукові запити</b> і скільки товарів знайдено. Особливо цінні запити, за якими нічого не знайшлося: так ми бачимо, яких товарів і назв бракує. Запити, схожі на телефон чи email, не надсилаються;',
         '<b>місто й мережу</b>, які ви вибрали, щоб знати, які міста оновлювати першими;',
         '<b>які сторінки, товари й категорії відкривають</b>;',
-        '<b>якими функціями користуються</b>: обране, список покупок, сканер штрихкодів, порівняння, сповіщення, фільтри й налаштування. Сам штрихкод надсилається як пошуковий запит;',
+        '<b>якими функціями користуються</b>: обране, список покупок, сканер штрихкодів, порівняння, сповіщення, «Поділитися», фільтри й налаштування. Сам штрихкод надсилається як пошуковий запит;',
         'ширину екрана, сайт, з якого ви прийшли, і чи відкрито «Жабу» як застосунок;',
         'один раз на день — позначку «сайт відкривали сьогодні», щоб рахувати кількість відвідувачів. Для цього браузер пам\'ятає лише сьогоднішню дату.',
       ])}
@@ -809,13 +814,30 @@ async function gcGet(path, params = {}) {
   if (!key) throw Object.assign(new Error('Немає ключа API'), { auth: true });
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) for (const x of [].concat(v)) qs.append(k, x);
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+  // «Failed to fetch» у GoatCounter буває часто: обрив з'єднання або 429 без CORS-заголовків (браузер бачить
+  // це як мережеву помилку). Тож мережеві помилки, таймаут, 429 і 5xx повторюємо до 6 разів зі зростаючою паузою.
+  const TRIES = 6;
   for (let attempt = 0; ; attempt++) {
-    const wait = gcLast + 300 - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const wait = gcLast + 350 - Date.now();
+    if (wait > 0) await sleep(wait);
     gcLast = Date.now();
-    const r = await fetch(`${GC_API}${path}?${qs}`, { headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' } });
-    if (r.status === 429 && attempt < 3) {
-      await new Promise((res) => setTimeout(res, 1100));
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    let r;
+    try {
+      r = await fetch(`${GC_API}${path}?${qs}`, { headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: ctl.signal });
+    } catch (err) {
+      if (attempt < TRIES - 1) {
+        await sleep(1000 * (attempt + 1));
+        continue;
+      }
+      throw new Error(err.name === 'AbortError' ? 'GoatCounter не відповів за 30 секунд' : `немає зв'язку з GoatCounter (${err.message})`);
+    } finally {
+      clearTimeout(timer);
+    }
+    if ((r.status === 429 || r.status >= 500) && attempt < TRIES - 1) {
+      await sleep(r.status === 429 ? 1100 : 1000 * (attempt + 1));
       continue;
     }
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error(r.status === 401 ? 'Ключ API не підходить' : 'У ключа немає права «Read statistics»'), { auth: true });
@@ -835,7 +857,10 @@ const FEATURE_NAMES = {
   'feature/notify/default': 'Закрили запит сповіщень', 'feature/wipe': 'Стерли свої дані', 'feature/stats-off': 'Вимкнули статистику', 'visit/app': 'Відкрили як застосунок',
   'filter/sale': 'Фільтр «Акції»', 'filter/card': 'Фільтр «З карткою АТБ»', 'filter/inflated': 'Фільтр «Завищені акції»', 'filter/local': 'Фільтр «Тільки у вибраному місті»',
 };
-function renderDevStats() {
+// Отримане зберігаємо до перезавантаження сторінки: повернення до вже відкритого періоду — миттєве, «Оновити» — наново.
+const gcCache = new Map();
+function renderDevStats(force = false) {
+  if (force === true) gcCache.delete(`${DEV_STATS.days}|${DEV_STATS.site}`);
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Статистика сайту — Жаба';
   if (!DEV) {
@@ -847,9 +872,10 @@ function renderDevStats() {
   app.innerHTML = `${backLink()}<h1 class="page-title">Статистика сайту</h1>
     <div class="ds-bar">${seg('days', { 1: 'Доба', 7: 'Тиждень', 30: 'Місяць', 90: '3 місяці' }, DEV_STATS.days)}
       ${seg('site', { all: 'Усі версії', main: 'Основний', test: 'Усі мережі (/test/)' }, DEV_STATS.site)}
-      <a class="ds-ext" href="${GC_API.replace('/api/v0', '')}" target="_blank" rel="noopener">GoatCounter ↗</a></div>
+      <span class="ds-ext"><span class="note" id="dsWhen"></span><button type="button" class="ds-refresh" id="dsRefresh">↻ Оновити</button><a href="${GC_API.replace('/api/v0', '')}" target="_blank" rel="noopener">GoatCounter ↗</a></span></div>
     <div id="dsBody"><div class="sk" style="height:220px;border-radius:12px;margin-top:16px"></div></div>`;
   app.querySelector('.ds-bar').onclick = (e) => {
+    if (e.target.closest('#dsRefresh')) return renderDevStats(true);
     const b = e.target.closest('[data-ds]');
     if (!b) return;
     DEV_STATS[b.dataset.ds] = b.dataset.ds === 'days' ? +b.dataset.v : b.dataset.v;
@@ -862,7 +888,7 @@ function showDevStatsError(err) {
   if (!body) return;
   if (!err.auth) {
     body.innerHTML = `<p class="status">Не вдалося отримати статистику: ${esc(err.message)}.<br><button type="button" id="dsRetry">Спробувати ще</button></p>`;
-    $('#dsRetry').onclick = renderDevStats;
+    $('#dsRetry').onclick = () => renderDevStats(true);
     return;
   }
   const site = GC_API.replace('/api/v0', '');
@@ -880,6 +906,26 @@ function showDevStatsError(err) {
 }
 async function loadDevStats() {
   const { days, site } = DEV_STATS;
+  const ck = `${days}|${site}`;
+  const btn = $('#dsRefresh');
+  const shown = (at) => {
+    const when = $('#dsWhen');
+    if (when) when.textContent = `дані на ${new Date(at).toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}`;
+  };
+  if (gcCache.has(ck)) {
+    const c = gcCache.get(ck);
+    drawDevStats(...c.args);
+    shown(c.at);
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    await fetchDevStats(days, site, ck, shown);
+  } finally {
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
+}
+async function fetchDevStats(days, site, ck, shown) {
   const end = Date.now() + 3600e3;
   const range = { start: gcHour(end - days * 86400e3), end: gcHour(end) };
   // Усі шляхи за період (перегляди й події) — сторінками по 100.
@@ -898,8 +944,11 @@ async function loadDevStats() {
   // Унікальні відвідувачі — подія visit/day (раз на день з браузера); по днях — для графіка.
   const dayIds = mine.filter((h) => gcStrip(h.path) === 'visit/day').map((h) => h.path_id);
   const uniq = dayIds.length ? await gcGet('/stats/total', { ...range, include_paths: dayIds }) : null;
+  const args = [mine, total, parts, days, uniq];
+  gcCache.set(ck, { args, at: Date.now() });
   if (!$('#dsBody') || DEV_STATS.days !== days || DEV_STATS.site !== site) return;
-  drawDevStats(mine, total, parts, days, uniq);
+  drawDevStats(...args);
+  shown(Date.now());
 }
 function drawDevStats(hits, total, parts, days, uniq) {
   const body = $('#dsBody');
@@ -910,10 +959,11 @@ function drawDevStats(hits, total, parts, days, uniq) {
   const by = (re) => ev.filter((h) => re.test(h.key));
   const sum = (list) => list.reduce((s, h) => s + h.count, 0);
   // Список «назва — смужка — число»; смужка відносно найбільшого в списку.
-  const list = (items, empty = 'Поки нічого') => {
+  // wrap — показувати назву повністю, у кілька рядків (пошукові запити), а не обрізати «…».
+  const list = (items, empty = 'Поки нічого', wrap = false) => {
     if (!items.length) return `<p class="note">${empty}</p>`;
     const max = Math.max(...items.map((x) => x.count));
-    return `<ol class="ds-list">${items
+    return `<ol class="ds-list${wrap ? ' ds-list--wrap' : ''}">${items
       .slice(0, 15)
       .map((x) => `<li><span class="ds-list__name">${x.label}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="ds-list__bar"><i style="width:${Math.max(2, (x.count / max) * 100)}%"></i></span><b>${n(x.count)}</b></li>`)
       .join('')}</ol>`;
@@ -932,26 +982,70 @@ function drawDevStats(hits, total, parts, days, uniq) {
   // Розміри екранів API віддає кодами (id) без назв — підписуємо самі; порожні групи не показуємо.
   const SIZES = { phone: 'Телефони', largephone: 'Великі телефони', tablet: 'Планшети', desktop: "Комп'ютери", desktophd: "Комп'ютери, більші за HD", unknown: '(невідомо)' };
   const sizes = (items) => sorted(items.filter((x) => x.count > 0).map((x) => ({ count: x.count, label: esc(SIZES[x.id] || x.name || '(невідомо)') })));
-  // Відвідувачі по днях — стовпчики (одна серія, тому без легенди); підказка з точним числом при наведенні.
-  // Унікальні (visit/day), а поки їх немає — як рахує GoatCounter.
-  const daysList = ((uniq || total).stats || []).map((d) => ({ day: d.day, v: d.daily || 0 }));
-  const maxV = Math.max(1, ...daysList.map((d) => d.v));
-  const W = 720, H = 160, gap = 2, bw = daysList.length ? (W - gap * (daysList.length - 1)) / daysList.length : W;
+  // Стовпчикові графіки — по одній серії, тож без легенди; точне число — в підказці при наведенні.
+  // pts: [{ tip, v, lbl? }] — lbl, якщо є, підписується під стовпчиком (вибірково, щоб не злипалось).
   const fmtDay = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
-  const chart = daysList.length
-    ? `<svg class="ds-chart" viewBox="0 0 ${W} ${H + 18}" preserveAspectRatio="none" role="img" aria-label="Відвідувачі по днях">
+  const bars = (pts, aria, { small = false, unit = '' } = {}) => {
+    if (!pts.length || !pts.some((p) => p.v)) return '<p class="note">Даних за цей період немає.</p>';
+    const maxV = Math.max(1, ...pts.map((p) => p.v));
+    const W = 720, H = small ? 110 : 160, gap = 2, bw = (W - gap * (pts.length - 1)) / pts.length, r = Math.min(4, bw / 2);
+    const axis = pts.map((p, i) => (p.lbl ? `<span${i === 0 ? ' class="is-first"' : i === pts.length - 1 ? ' class="is-last"' : ''} style="left:${((i * (bw + gap) + bw / 2) / W) * 100}%">${p.lbl}</span>` : '')).join('');
+    return `<svg class="ds-chart${small ? ' ds-chart--small' : ''}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${aria}">
         <line x1="0" x2="${W}" y1="${H}" y2="${H}" class="ds-chart__base"/>
-        ${daysList.map((d, i) => { const h = d.v ? Math.max(3, (d.v / maxV) * (H - 8)) : 0; const x = i * (bw + gap); return `<g class="ds-chart__col" data-tip="${fmtDay(d.day)}: ${n(d.v)}"><rect class="ds-chart__hit" x="${x}" y="0" width="${bw + gap}" height="${H}"/>${h ? `<path class="ds-chart__bar" d="M${x},${H} V${H - h + 4} q0,-4 4,-4 h${Math.max(0, bw - 8)} q4,0 4,4 V${H} Z"/>` : ''}</g>`; }).join('')}
-        <text x="0" y="${H + 14}" class="ds-chart__lbl">${fmtDay(daysList[0].day)}</text><text x="${W}" y="${H + 14}" text-anchor="end" class="ds-chart__lbl">${fmtDay(daysList.at(-1).day)}</text>
-      </svg><div class="ds-tip" hidden></div>`
-    : '<p class="note">Даних за цей період немає.</p>';
+        ${pts.map((p, i) => {
+          const h = p.v ? Math.max(3, (p.v / maxV) * (H - 8)) : 0;
+          const x = i * (bw + gap);
+          return `<g class="ds-chart__col" data-tip="${p.tip}: ${n(Math.round(p.v * 10) / 10)}${unit}"><rect class="ds-chart__hit" x="${x}" y="0" width="${bw + gap}" height="${H}"/>${h ? `<path class="ds-chart__bar" d="M${x},${H} V${H - h + r} q0,-${r} ${r},-${r} h${Math.max(0, bw - 2 * r)} q${r},0 ${r},${r} V${H} Z"/>` : ''}</g>`;
+        }).join('')}
+      </svg><div class="ds-tip" hidden></div><div class="ds-axis">${axis}</div>`;
+  };
+  // Підписи лише на першому й останньому стовпчику (і кількох між ними, якщо стовпчиків небагато).
+  const edgeLabels = (pts, every) => pts.map((p, i) => ({ ...p, lbl: i === 0 || i === pts.length - 1 || (every && i % every === 0 && pts.length - 1 - i >= every / 2) ? p.lbl : '' }));
+  // Відвідувачі: унікальні (visit/day), а поки їх немає — як рахує GoatCounter. stats — [{ day, daily, hourly[24] }].
+  const vStats = (uniq || total).stats || [];
+  const daysList = vStats.map((d) => ({ tip: fmtDay(d.day), v: d.daily || 0, lbl: fmtDay(d.day) }));
+  // Доба: останні 24 години. Години — за часовим поясом у налаштуваннях GoatCounter (зазвичай київський, як і в браузері).
+  const hoursAll = vStats.flatMap((d) => (d.hourly || []).map((v, h) => ({ day: d.day, h, v: v || 0 })));
+  const today = vStats.at(-1)?.day;
+  const nowH = new Date().getHours();
+  const cut = hoursAll.findIndex((x) => x.day === today && x.h === nowH);
+  const last24 = (cut >= 0 ? hoursAll.slice(Math.max(0, cut - 23), cut + 1) : hoursAll.slice(-24)).map((x) => ({ tip: `${fmtDay(x.day)}, ${String(x.h).padStart(2, '0')}:00`, v: x.v, lbl: `${String(x.h).padStart(2, '0')}:00` }));
+  const chart = days === 1 ? bars(edgeLabels(last24, 6), 'Відвідувачі по годинах за останню добу') : bars(edgeLabels(daysList, days <= 7 ? 1 : days <= 30 ? 7 : 14), 'Відвідувачі по днях');
+  // Коли заходять: середнє на день за кожну годину доби і за кожен день тижня.
+  const nDays = Math.max(1, vStats.length);
+  const byHour = Array.from({ length: 24 }, (_, h) => ({ tip: `${String(h).padStart(2, '0')}:00–${String(h + 1).padStart(2, '0')}:00`, v: vStats.reduce((s, d) => s + ((d.hourly || [])[h] || 0), 0) / nDays, lbl: h % 3 ? '' : `${String(h).padStart(2, '0')}` }));
+  const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+  const wdSum = Array(7).fill(0), wdCnt = Array(7).fill(0);
+  for (const d of vStats) {
+    const w = (new Date(`${d.day}T12:00:00`).getDay() + 6) % 7;
+    wdSum[w] += d.daily || 0;
+    wdCnt[w]++;
+  }
+  const byWeekday = WD.map((name, w) => ({ tip: `${name}, у середньому`, v: wdCnt[w] ? wdSum[w] / wdCnt[w] : 0, lbl: name }));
+  // Пошуки й перегляди товарів по днях — із денних рядів кожного шляху (stats у /stats/hits).
+  const series = (list) => {
+    const m = new Map(vStats.map((d) => [d.day, 0]));
+    for (const h of list) for (const d of h.stats || []) if (m.has(d.day)) m.set(d.day, m.get(d.day) + (d.daily || 0));
+    return [...m].map(([day, v]) => ({ tip: fmtDay(day), v, lbl: fmtDay(day) }));
+  };
+  const hasSeries = rows.some((h) => Array.isArray(h.stats));
+  const every = days <= 7 ? 1 : days <= 30 ? 7 : 14;
+  const searchDays = series(by(/^(search|barcode)(-miss)?\//));
+  const missDays = series(by(/^(search|barcode)-miss\//));
+  const productDays = series(views.filter((h) => h.key.startsWith('/p/')));
   const tile = (v, label) => `<div class="ds-tile"><b>${v == null ? '—' : n(v)}</b><span>${label}</span></div>`;
   const panel = (title, content, note = '') => `<section class="panel"><div class="panel__head"><h2>${title}</h2>${note ? `<span class="note">${note}</span>` : ''}</div>${content}</section>`;
   body.innerHTML = `<div class="ds-tiles">${tile(uniq?.total, 'унікальних відвідувачів')}${tile(total.total, 'відвідувачів за GoatCounter')}${tile(sum(views), 'переглядів сторінок')}${tile(total.total_events, 'подій')}${tile(sum(by(/^(search|barcode)(-miss)?\//)), 'пошуків')}</div>
-    ${panel(days === 1 ? 'Відвідувачі по годинах доби' : 'Відвідувачі по днях', days === 1 ? '<p class="note">За добу — дивіться підсумок угорі.</p>' : chart)}
+    ${panel(days === 1 ? 'Відвідувачі за останні 24 години' : 'Відвідувачі по днях', chart)}
+    <div id="dsMin"></div>
     <div class="ds-grid">
-      ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає'), 'чого бракує в каталозі')}
-      ${panel('Популярні запити', list(searches))}
+      ${days > 1 ? panel('О котрій заходять', bars(byHour, 'Відвідувачі за годинами доби, у середньому на день', { small: true }), 'у середньому на день') : ''}
+      ${days > 1 ? panel('Дні тижня', bars(byWeekday, 'Відвідувачі за днями тижня, у середньому', { small: true }), 'у середньому за день') : ''}
+      ${hasSeries && days > 1 ? panel('Пошуки по днях', bars(edgeLabels(searchDays, every), 'Пошуки по днях', { small: true })) : ''}
+      ${hasSeries && days > 1 ? panel('Не знайшли по днях', bars(edgeLabels(missDays, every), 'Пошуки без результату по днях', { small: true }), 'пошуки без результату') : ''}
+      ${hasSeries && days > 1 ? panel('Перегляди товарів по днях', bars(edgeLabels(productDays, every), 'Перегляди карток товарів по днях', { small: true })) : ''}
+      ${panel('Шукали, але не знайшли', list(misses, 'Таких запитів поки немає', true), 'чого бракує в каталозі')}
+      ${panel('Популярні запити', list(searches, undefined, true))}
       ${panel('Товари', list(products))}
       ${panel('Сторінки', list(pages))}
       ${panel('Місто й мережа', list(places), 'з чим відкривали сайт')}
@@ -968,25 +1062,347 @@ function drawDevStats(hits, total, parts, days, uniq) {
     store.set(GC_KEY, '');
     renderDevStats();
   };
-  const svg = body.querySelector('.ds-chart');
-  if (svg) {
-    const tip = body.querySelector('.ds-tip');
+  for (const svg of body.querySelectorAll('.ds-chart')) {
+    const tip = svg.nextElementSibling;
+    const off = () => {
+      tip.hidden = true;
+      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
+    };
     svg.addEventListener('pointermove', (e) => {
       const col = e.target.closest('.ds-chart__col');
-      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
-      if (!col) return (tip.hidden = true);
+      off();
+      if (!col) return;
       col.classList.add('is-on');
       tip.textContent = col.dataset.tip;
       tip.hidden = false;
       const box = svg.parentElement.getBoundingClientRect();
-      tip.style.left = `${Math.min(box.width - 90, Math.max(0, e.clientX - box.left - 40))}px`;
+      tip.style.left = `${Math.min(box.width - tip.offsetWidth, Math.max(0, e.clientX - box.left - tip.offsetWidth / 2))}px`;
     });
-    svg.addEventListener('pointerleave', () => {
-      tip.hidden = true;
-      for (const c of svg.querySelectorAll('.ds-chart__col.is-on')) c.classList.remove('is-on');
-    });
+    svg.addEventListener('pointerleave', off);
   }
+  renderMinutes();
 }
+
+// ---------- Що відкривали — по хвилинах (вивантаження GoatCounter) ----------
+// Звичайне API GoatCounter знає лише години; час до хвилини є тільки у CSV-вивантаженні всіх переглядів.
+// Для нього в налаштуваннях сайту в GoatCounter має бути увімкнено «Individual pageviews», а ключ API — мати право «Export».
+// Нове вивантаження GoatCounter дозволяє раз на годину, тож щоразу забираємо лише нові рядки (start_from_hit_id)
+// і накопичуємо їх у цьому браузері (localStorage gcMin) за останні MIN_KEEP.
+// Рядок: [час (мс), шлях без /test/, назва, сесія, система, регіон, тест (1/0)]; лише перегляди сторінок і пошуки.
+const GC_MIN = 'gcMin';
+const MIN_KEEP = 7 * 86400e3;
+const MIN_VIEW = { hours: 3 };
+let minBusy = null;
+let minTried = 0;
+let minWake;
+const minLoad = () => {
+  try {
+    return JSON.parse(store.get(GC_MIN)) || {};
+  } catch {
+    return {};
+  }
+};
+const minSave = (d) => store.set(GC_MIN, JSON.stringify(d));
+const sleepMs = (ms) => new Promise((res) => setTimeout(res, ms));
+async function gcRaw(path, { method = 'GET', body } = {}) {
+  const key = store.get(GC_KEY);
+  if (!key) throw Object.assign(new Error('Немає ключа API'), { auth: true });
+  const wait = gcLast + 350 - Date.now();
+  if (wait > 0) await sleepMs(wait);
+  gcLast = Date.now();
+  let r;
+  try {
+    r = await fetch(`${GC_API}${path}`, { method, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  } catch (err) {
+    // «Failed to fetch» — запит не дійшов або обірвався (мережа, блокувальник, закрита вкладка). Пишемо, на якому кроці, —
+    // і позначаємо як тимчасове: хвилинна статистика повторить за хвилину, не чекаючи 10 хв.
+    const step = /\/download$/.test(path) ? 'завантаження файлу вивантаження' : /^\/export\/\d+/.test(path) ? 'перевірка, чи готове вивантаження' : path === '/export' ? 'запуск вивантаження' : path;
+    throw Object.assign(new Error(`немає зв'язку з GoatCounter (${step}: ${err.message})`), { net: true });
+  }
+  if (r.status === 401) throw new Error('ключ API не підходить');
+  if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
+  return r;
+}
+// Запуск вивантаження — через Worker відгуків (FB_URL/gc-export), не напряму: GoatCounter дозволяє 1 запит на годину до
+// /api/v0/export і рахує туди попередню перевірку CORS (OPTIONS), яку браузер робить перед запитом із ключем, — тож напряму
+// запуск не проходить ніколи. Worker робить один справжній запит і віддає відповідь GoatCounter як є.
+async function gcExportStart(last) {
+  const gcKey = store.get(GC_KEY);
+  if (!gcKey) throw Object.assign(new Error('Немає ключа API'), { auth: true });
+  let r;
+  try {
+    r = await fetch(`${FB_URL}/gc-export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gcKey, ...(last ? { start_from_hit_id: last } : {}) }) });
+  } catch (err) {
+    throw Object.assign(new Error(`немає зв'язку з Worker'ом відгуків (запуск вивантаження: ${err.message})`), { net: true });
+  }
+  if (r.status === 401) throw new Error('ключ API не підходить');
+  if (r.status === 403) throw Object.assign(new Error('у ключа API немає права «Export»'), { perm: true });
+  if (r.status === 404) throw new Error("у Worker'і відгуків ще немає адреси /gc-export — розгорніть новий код (cloudflare/feedback-worker.js)");
+  return r;
+}
+// Помилка з текстом від GoatCounter ({"error": "…"}), щоб було видно причину, а не лише код.
+async function gcFail(r) {
+  let msg = '';
+  try {
+    const j = JSON.parse(await r.text());
+    msg = j.error || (j.errors && JSON.stringify(j.errors)) || '';
+  } catch {}
+  return new Error(`GoatCounter відповів ${r.status}${msg ? ` (${String(msg).slice(0, 200)})` : ''}`);
+}
+// CSV з лапками ("a ""b"", c") — у назвах товарів бувають коми й лапки.
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') (cell += '"'), i++;
+      else if (c === '"') q = false;
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') row.push(cell), (cell = '');
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell), rows.push(row), (row = []), (cell = '');
+    } else cell += c;
+  }
+  if (cell || row.length) row.push(cell), rows.push(row);
+  return rows;
+}
+// Вивантаження приходить стисненим (application/gzip).
+async function gcCsv(r) {
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf[0] === 0x1f && buf[1] === 0x8b) return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return new TextDecoder().decode(buf);
+}
+function minRows(text) {
+  const [head, ...lines] = parseCsv(text);
+  if (!head) return [];
+  const col = Object.fromEntries(head.map((h, i) => [h.replace(/^\d+,?/, ''), i]));
+  if (col.Path == null || col.Date == null) throw new Error('GoatCounter змінив формат вивантаження');
+  const out = [];
+  for (const l of lines) {
+    if (l.length < head.length) continue;
+    if (+l[col.Bot] > 0) continue;
+    const raw = l[col.Path], event = l[col.Event] === 'true' || l[col.Event] === '1';
+    const path = gcStrip(raw);
+    if (event && !/^(search|barcode)(-miss)?\//.test(path)) continue;
+    const t = Date.parse(l[col.Date]);
+    if (!t) continue;
+    out.push([t, path, l[col.Title], l[col.Session], l[col.System], l[col.Location], gcIsTest(raw) ? 1 : 0]);
+  }
+  return out;
+}
+// «try again in 59m59.4s» → мс.
+const gcWaitMs = (msg) => {
+  const m = /(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?\s*"?\s*}?\s*$/.exec(msg || '');
+  const ms = m ? ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000 : 0;
+  return ms > 0 ? ms + 5000 : 3600e3;
+};
+async function minRefresh() {
+  const d = minLoad();
+  if (!d.pending && d.next && Date.now() < d.next) return;
+  if (!d.pending) {
+    const r = await gcExportStart(d.last);
+    if (r.status === 429) {
+      d.next = Date.now() + gcWaitMs(await r.text());
+      return minSave(d);
+    }
+    if (!r.ok) throw await gcFail(r);
+    const ex = await r.json();
+    Object.assign(d, { pending: ex.id, next: Date.now() + 3600e3 + 5000 });
+    minSave(d);
+  }
+  // Готується зазвичай кілька секунд; не встигло за ~2 хв — доберемо наступного разу (номер вивантаження збережено).
+  let ex;
+  for (let i = 0; i < 40; i++) {
+    const r = await gcRaw(`/export/${d.pending}`);
+    if (r.status === 404) {
+      d.pending = null;
+      return minSave(d);
+    }
+    if (!r.ok) throw await gcFail(r);
+    ex = await r.json();
+    if (ex.finished_at) break;
+    await sleepMs(3000);
+  }
+  if (!ex?.finished_at) return;
+  if (ex.error) {
+    d.pending = null;
+    minSave(d);
+    throw new Error(`вивантаження не вдалося: ${ex.error}`);
+  }
+  const r = await gcRaw(`/export/${d.pending}/download`);
+  if (r.status === 202) return;
+  if (r.status === 400 || r.status === 404) {
+    d.pending = null; // файл уже видалено (GoatCounter тримає їх добу) — наступне вивантаження почнеться з того ж місця
+    return minSave(d);
+  }
+  if (!r.ok) throw await gcFail(r);
+  const fresh = minRows(await gcCsv(r));
+  const since = Date.now() - MIN_KEEP;
+  const seen = new Set((d.rows || []).map((x) => `${x[0]}|${x[1]}|${x[3]}`));
+  d.rows = (d.rows || []).concat(fresh.filter((x) => !seen.has(`${x[0]}|${x[1]}|${x[3]}`))).filter((x) => x[0] >= since).sort((a, b) => a[0] - b[0]);
+  d.last = Math.max(d.last || 0, ex.last_hit_id || 0);
+  d.at = Date.now();
+  d.pending = null;
+  minSave(d);
+}
+const MIN_ROWS = [
+  ['/', 'Головна'], ['/all', 'Усі товари'], ['/p/', 'Товари'], ['search', 'Пошук'], ['/fav', 'Обране'], ['/list', 'Список покупок'], ['other', 'Інше'],
+];
+const minRow = (path) => {
+  if (path.startsWith('/p/')) return 2;
+  if (/^(search|barcode)/.test(path)) return 3;
+  const i = MIN_ROWS.findIndex(([k]) => k === path);
+  return i < 0 ? MIN_ROWS.length - 1 : i;
+};
+const minDetail = (x) => {
+  const [, path, title] = x;
+  if (path.startsWith('/p/')) return title || path;
+  if (/^(search|barcode)/.test(path)) return `«${path.split('/').slice(1).join('/')}»${path.includes('-miss/') ? ' — нічого не знайдено' : ''}`;
+  return minRow(path) === 6 ? PAGE_NAMES[path] || path : '';
+};
+// Регіон у GoatCounter — код ISO 3166-2 (UA-30 — Київ).
+const UA_REGIONS = {
+  '05': 'Вінницька обл.', '07': 'Волинська обл.', '09': 'Луганська обл.', 12: 'Дніпропетровська обл.', 14: 'Донецька обл.', 18: 'Житомирська обл.',
+  21: 'Закарпатська обл.', 23: 'Запорізька обл.', 26: 'Івано-Франківська обл.', 30: 'Київ', 32: 'Київська обл.', 35: 'Кіровоградська обл.', 40: 'Севастополь',
+  43: 'Крим', 46: 'Львівська обл.', 48: 'Миколаївська обл.', 51: 'Одеська обл.', 53: 'Полтавська обл.', 56: 'Рівненська обл.', 59: 'Сумська обл.',
+  61: 'Тернопільська обл.', 63: 'Харківська обл.', 65: 'Херсонська обл.', 68: 'Хмельницька обл.', 71: 'Черкаська обл.', 74: 'Чернівецька обл.', 77: 'Чернігівська обл.',
+};
+const minWhere = (x) => {
+  const [loc, sys] = [x[5] || '', x[4] || ''];
+  const place = loc.startsWith('UA-') ? UA_REGIONS[loc.slice(3)] || loc : loc === 'UA' ? 'Україна' : loc || '';
+  const dev = /android|ios|iphone|ipad/i.test(sys) ? 'телефон' : sys ? "комп'ютер" : '';
+  return [place, dev].filter(Boolean).join(' · ');
+};
+const hhmm = (t) => new Date(t).toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' });
+function renderMinutes() {
+  const box = $('#dsMin');
+  if (!box) return;
+  const d = minLoad();
+  const site = DEV_STATS.site;
+  const span = MIN_VIEW.hours * 3600e3;
+  const now = Date.now();
+  const rows = (d.rows || []).filter((x) => x[0] >= now - span && (site === 'all' || (site === 'test') === !!x[6]));
+  const seg = `<div class="seg" role="group">${[1, 3, 6, 24].map((h) => `<button type="button" data-mh="${h}" aria-pressed="${h === MIN_VIEW.hours}">${h} год</button>`).join('')}</div>`;
+  const status = minBusy
+    ? 'забираю нові перегляди з GoatCounter…'
+    : [d.at ? `дані на ${hhmm(d.at)}` : '', d.next && d.next > now ? `наступні — не раніше ${hhmm(d.next)}` : ''].filter(Boolean).join(' · ');
+  let content;
+  if (d.error) content = `<p class="warn-box"><b>⚠</b><span>${esc(d.error)}</span></p>`;
+  else content = '';
+  if (!d.at && !(d.rows || []).length) {
+    const hint = 'Щоб GoatCounter зберігав кожен перегляд, у його налаштуваннях сайту (Settings → Individual pageviews) має бути увімкнено збереження окремих переглядів; ключ API — з правом «Export».';
+    content += `<p class="note">${
+      minBusy
+        ? 'Забираю перші перегляди з GoatCounter — це може зайняти до кількох хвилин.'
+        : d.next > now
+          ? `GoatCounter дозволяє одне вивантаження на годину — перше буде о ${hhmm(d.next)}. Якщо сторінка буде відкрита, вона забере дані сама; інакше — коли відкриєте її після цього часу.`
+          : `Даних ще немає. ${hint}`
+    }</p>`;
+  } else if (!rows.length) {
+    content += `<p class="note">За останні ${MIN_VIEW.hours} год переглядів немає.${(d.rows || []).length ? '' : ' Якщо так і лишається, перевірте, чи увімкнено в GoatCounter Settings → Individual pageviews.'}</p>`;
+  } else {
+    content += `<div class="ds-min"><svg class="ds-min__svg" role="img" aria-label="Перегляди сторінок по хвилинах за останні ${MIN_VIEW.hours} год"></svg><div class="ds-tip" hidden></div></div>
+      <h3 class="ds-min__h">Останні перегляди</h3><ol class="ds-feed"></ol>`;
+  }
+  box.innerHTML = `<section class="panel"><div class="panel__head"><h2>Що відкривали — по хвилинах</h2><span class="note">${esc(status)}</span></div>
+    <div class="ds-min__bar">${seg}<span class="note">Точка — один перегляд; наведіть, щоб побачити шлях цього відвідувача.</span></div>${content}</section>`;
+  box.querySelector('.seg').onclick = (e) => {
+    const b = e.target.closest('[data-mh]');
+    if (!b) return;
+    MIN_VIEW.hours = +b.dataset.mh;
+    renderMinutes();
+  };
+  if (rows.length) drawMinutes(box, rows, now - span, now);
+  // Незавершене вивантаження доберемо не раніше ніж за 5 хв, щоб не крутити запити по колу.
+  const due = (d.pending && now - minTried > 5 * 60e3) || (!d.pending && (!d.next || now >= d.next));
+  if (due && !minBusy && store.get(GC_KEY)) {
+    minTried = now;
+    minBusy = minRefresh()
+      .then(() => {
+        const x = minLoad();
+        delete x.error;
+        minSave(x);
+      })
+      .catch((err) => {
+        const x = minLoad();
+        x.error = `Не вдалося отримати перегляди: ${err.message}.`;
+        if (err.perm) x.error += ' Створіть у GoatCounter ключ із правами «Read statistics» і «Export» і введіть його внизу сторінки («Забути ключ API»).';
+        if (err.net) {
+          // Обрив зв'язку — повторюємо за хвилину; незавершене вивантаження (x.pending) лишається, його й доберемо.
+          if (x.pending) minTried = Date.now() - 4 * 60e3;
+          else x.next = Date.now() + 60e3;
+        } else x.next = Date.now() + 10 * 60e3; // не смикаємо GoatCounter частіше
+        minSave(x);
+      })
+      .finally(() => {
+        minBusy = null;
+        renderMinutes();
+      });
+    renderMinutes();
+    return;
+  }
+  // Поки сторінка відкрита — самі повторимо, щойно GoatCounter дозволить (або щоб добрати незавершене вивантаження).
+  clearTimeout(minWake);
+  const wake = d.pending ? minTried + 5 * 60e3 : d.next;
+  if (!minBusy && wake > now && store.get(GC_KEY)) minWake = setTimeout(() => $('#dsMin') && renderMinutes(), Math.min(wake - now + 2000, 2 ** 31 - 1));
+}
+function drawMinutes(box, rows, from, to) {
+  const svg = box.querySelector('.ds-min__svg');
+  const tip = box.querySelector('.ds-tip');
+  const feed = box.querySelector('.ds-feed');
+  const W = Math.max(320, svg.parentElement.clientWidth || 720);
+  const L = Math.min(118, W * 0.28), R = 10, T = 6, rowH = 30, H = T + rowH * MIN_ROWS.length + 22;
+  const x = (t) => L + ((W - L - R) * (t - from)) / (to - from);
+  const y = (x) => T + rowH * minRow(x[1]) + rowH / 2;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('height', H);
+  const hours = (to - from) / 3600e3;
+  const step = (hours <= 1 ? 10 : hours <= 3 ? 30 : hours <= 6 ? 60 : 180) * 60e3;
+  let ticks = '';
+  for (let t = Math.ceil(from / step) * step; t <= to; t += step) ticks += `<text class="ds-chart__lbl" x="${x(t)}" y="${H - 4}" text-anchor="middle">${hhmm(t)}</text>`;
+  const draw = (sess) => {
+    const path = sess ? rows.filter((r) => r[3] === sess) : [];
+    svg.innerHTML = `${MIN_ROWS.map(([, name], i) => `<line class="ds-min__grid" x1="${L}" x2="${W - R}" y1="${T + rowH * i + rowH / 2}" y2="${T + rowH * i + rowH / 2}"/><text class="ds-chart__lbl" x="${L - 8}" y="${T + rowH * i + rowH / 2 + 4}" text-anchor="end">${name}</text>`).join('')}${ticks}
+      ${path.length > 1 ? `<polyline class="ds-min__path" points="${path.map((r) => `${x(r[0])},${y(r)}`).join(' ')}"/>` : ''}
+      ${rows.map((r, i) => `<circle class="ds-min__dot${sess ? (r[3] === sess ? ' is-on' : ' is-off') : ''}" data-i="${i}" cx="${x(r[0])}" cy="${y(r)}" r="${r[3] === sess ? 6 : 4.5}"/>`).join('')}`;
+    feed.innerHTML = [...rows]
+      .reverse()
+      .slice(0, 12)
+      .map((r) => {
+        const det = esc(minDetail(r));
+        const link = r[1].startsWith('/p/') ? `<a href="#${esc(r[1])}">${det}</a>` : det;
+        return `<li class="${sess && r[3] === sess ? 'is-on' : ''}"><time>${hhmm(r[0])}</time><span>${MIN_ROWS[minRow(r[1])][1]}</span><span class="ds-feed__det">${link}</span><span class="note">${esc(minWhere(r))}</span></li>`;
+      })
+      .join('');
+  };
+  draw(null);
+  let cur = null;
+  const off = () => {
+    tip.hidden = true;
+    if (cur !== null) draw((cur = null));
+  };
+  svg.onpointermove = (e) => {
+    const c = e.target.closest('circle');
+    if (!c) return off();
+    const r = rows[+c.dataset.i];
+    if (cur !== r[3]) draw((cur = r[3]));
+    const det = minDetail(r);
+    tip.textContent = `${hhmm(r[0])} · ${MIN_ROWS[minRow(r[1])][1]}${det ? ` · ${det}` : ''}${minWhere(r) ? ` · ${minWhere(r)}` : ''}`;
+    tip.hidden = false;
+    const b = svg.parentElement.getBoundingClientRect();
+    tip.style.left = `${Math.min(b.width - tip.offsetWidth, Math.max(0, e.clientX - b.left - tip.offsetWidth / 2))}px`;
+    tip.style.top = `${Math.max(0, e.clientY - b.top - 40)}px`;
+  };
+  svg.onpointerleave = off;
+}
+let minResize;
+addEventListener('resize', () => {
+  clearTimeout(minResize);
+  minResize = setTimeout(() => $('#dsMin .ds-min') && renderMinutes(), 200);
+});
 
 // Висота шапки — щоб «← назад» прилипав одразу під нею (шапка змінюється: фільтри, перенос рядків).
 const topBar = $('.top');
@@ -1576,11 +1992,17 @@ function renderCart() {
 }
 
 // ---------- Новорічний кошик у списку покупок ----------
-// Набір продуктів до новорічного столу (data/stats/<місто>.json, scraper/stats.js): у кожній позиції — найдешевший
+// Набір продуктів до новорічного столу (data/stats/<місто>.json, scraper/stats.js) у трьох варіантах (NY_TIERS): у кожній
+// позиції — найдешевший, середній чи найдорожчий
 // відповідний товар кожної мережі міста. Варіанти: усе в одній мережі, у двох або в усіх — що де купити й скільки
 // це заощадить; вибраний варіант додається в список покупок.
 const NY_SLOT = '<section class="panel ny" id="ny"></section>';
 let nyPick = 0; // вибраний варіант (індекс)
+// Варіант кошика (scraper/stats.js): найдешевші товари, типові (посередині за ціною) чи дорогі (і справжня ікра).
+const NY_TIERS = [['cheap', 'Найдешевший'], ['mid', 'Середній'], ['top', 'Найдорожчий']];
+let nyTier = 'mid';
+// Позиції мережі ch у варіанті tier (старі файли статистики — лише найдешевший).
+const nyItems = (st, ch, tier) => ((tier !== 'cheap' && st.basket.chains[ch][tier]) || st.basket.chains[ch]).items;
 let nyPlans = null;
 async function renderNewYear() {
   const el = $('#ny');
@@ -1592,8 +2014,99 @@ async function renderNewYear() {
   const chains = Object.keys(st.basket.chains).filter((ch) => (MULTI_CHAIN ? own(ch) : ch === 'atb'));
   if (!chains.length) return el.remove();
   const defs = st.basket.items;
-  // cost[ch][k] — вартість позиції k у мережі ch (Infinity, якщо такого товару в мережі немає).
-  const cost = Object.fromEntries(chains.map((ch) => [ch, st.basket.chains[ch].items.map((x, k) => (x[6] || !x[1] ? Infinity : x[5] * defs[k][3]))]));
+  const hasTiers = chains.every((ch) => st.basket.chains[ch].mid);
+  const tier = hasTiers ? nyTier : 'cheap';
+  const { cost, plans } = nyBuild(st, chains, tier);
+  nyPlans = plans;
+  nyPlans.tier = tier;
+  const tierTabs = hasTiers
+    ? `<div class="seg ny__tabs ny__tiers" role="tablist">${NY_TIERS.map(
+        ([t, label]) => `<button type="button" data-ny-tier="${t}" aria-pressed="${t === tier}">${label}<small>${grn(nyBuild(st, chains, t).plans[0].total)}</small></button>`,
+      ).join('')}</div>`
+    : '';
+  if (nyPick >= plans.length) nyPick = 0;
+  const base = plans[0];
+  const tabs =
+    plans.length > 1
+      ? `<div class="seg ny__tabs" role="tablist">${plans
+          .map(
+            (p, i) => `<button type="button" data-ny="${i}" aria-pressed="${i === nyPick}">${p.label}<small>${grn(p.total)}${
+              i && base.total - p.total >= 1 && p.covered >= base.covered ? ` · −${grn(base.total - p.total)}` : ''
+            }</small></button>`,
+          )
+          .join('')}</div>`
+      : '';
+  const p = plans[nyPick];
+  const items = (ch) => nyItems(st, ch, tier);
+  const groups = p.used
+    .map((ch) => {
+      const ks = defs.map((_, k) => k).filter((k) => p.pick[k] === ch);
+      const sum = ks.reduce((a, k) => a + cost[ch][k], 0);
+      return `<div class="ny__group">
+        <div class="ny__ghead"><span class="chain chain--${ch}">${esc(CHAINS[ch])}</span><span class="note">${ks.length} ${plural(ks.length, 'позиція', 'позиції', 'позицій')}</span><b>${grn(sum)}</b></div>
+        <ul class="ny__list">${ks
+          .map((k) => {
+            const x = items(ch)[k];
+            const [, id, name, , , , , tag] = x;
+            const n = nyWeighed(x, defs[k]) ? 0 : nyPacks(x, defs[k]);
+            const badge = tag === 'card' ? '<small class="ny__tag ny__tag--card">з карткою</small>' : tag ? `<small class="ny__tag">від ${tag} шт</small>` : '';
+            return `<li><span>${esc(defs[k][1])}</span><span class="ny__what"><a href="#/p/${id}">${n > 1 ? `${n} × ` : ''}${esc(name)}</a><small>${nyCalc(x, defs[k])}</small></span><b>${grn(cost[ch][k])}${badge}</b></li>`;
+          })
+          .join('')}</ul>
+      </div>`;
+    })
+    .join('');
+  const miss = defs.filter((_, k) => !p.pick[k]).map((d) => d[1]);
+  // Страви: скільки коштує кожна у вибраному варіанті (інгредієнти — за ціною за одиницю там, де їх купуємо).
+  const keyIdx = new Map(defs.map((d, k) => [d[0], k]));
+  // Кожна страва розгортається: складові, скільки їх іде в страву, ціна за кг (л, шт) і скільки це коштує.
+  const dishes = (st.basket.dishes || [])
+    .map(([name, parts]) => {
+      let sum = 0;
+      const rows = parts
+        .map(([key, q]) => {
+          const k = keyIdx.get(key);
+          const d = defs[k];
+          if (!d) return '';
+          const ch = p.pick[k];
+          if (!ch) return `<li><span>${esc(d[1])}</span><small>${nyNum(q)} ${d[2]}</small><b class="note">немає</b></li>`;
+          const x = items(ch)[k];
+          sum += x[5] * q;
+          return `<li><span>${esc(d[1])}${p.used.length > 1 ? ` <span class="chain chain--${ch}">${esc(CHAINS[ch])}</span>` : ''}</span><small>${nyNum(q)} ${d[2]} × ${fmtPrice(x[5])} грн/${d[2]}</small><b>${fmtPrice(x[5] * q)} грн</b></li>`;
+        })
+        .join('');
+      return `<details class="ny__dish"><summary><span>${esc(name)}</span><b>${grn(sum)}</b></summary><ul class="ny__parts">${rows}</ul></details>`;
+    })
+    .join('');
+  const save = base.total - p.total;
+  const lead =
+    nyPick === 0
+      ? plans.length > 1
+        ? `Найдешевше все в одному магазині — у ${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
+        : `${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
+      : `${p.used.map((ch) => esc(CHAINS[ch])).join(' + ')}: <b>${grn(p.total)}</b>${save >= 1 ? ` — на <b>${grn(save)}</b> (${Math.round((save / base.total) * 100)}%) дешевше, ніж усе в ${esc(CHAINS[base.used[0]])}` : ''}.`;
+  el.innerHTML = `<div class="panel__head"><h2>🎄 Новорічний кошик</h2></div>
+    <p class="note">Продукти для основних страв новорічного столу на 4 людини: у кожній позиції — ${tier === 'cheap' ? 'найдешевший відповідний товар' : tier === 'mid' ? 'типовий товар (посередині за ціною серед відповідних)' : 'дорогий товар (дорожчий за більшість відповідних; ікра — справжня)'} мережі в місті ${esc(state.city.name)}, з акціями${MULTI_CHAIN ? ', ціною з карткою АТБ і ціною «від 2–3 шт», якщо стільки й треба' : ' і ціною з карткою АТБ'}.${plans.length > 1 ? ' Можна купити все в одному магазині або розділити між мережами — так дешевше.' : ''}</p>
+    ${tierTabs}
+    ${tabs}
+    <p class="compare__summary">${lead}</p>
+    ${dishes ? `<h3 class="ny__h">Страви <small class="note">— натисніть, щоб побачити складові</small></h3><div class="ny__dishes">${dishes}</div><h3 class="ny__h">Що де купити</h3>` : ''}
+    <div class="ny__groups">${groups}</div>
+    ${miss.length ? `<p class="note">Немає в жодній мережі міста: ${esc(miss.join(', '))}.</p>` : ''}
+    <div class="cart-actions"><button type="button" class="btn ny__add" data-ny-add="${nyPick}">${BAG}Додати в список покупок</button></div>
+    <p class="note">Штучні товари рахуємо цілими упаковками (скільки треба), вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
+  if (seoScroll === 'ny') {
+    seoScroll = null;
+    el.scrollIntoView();
+  }
+}
+// Скільки коштує кожна позиція в кожній мережі (cost[ch][k]: вагові — за потрібну вагу, штучні — за цілі упаковки,
+// Infinity — немає) і плани покупки (одна мережа, дві, усі) для варіанта кошика tier.
+function nyBuild(st, chains, tier) {
+  const defs = st.basket.items;
+  const cost = Object.fromEntries(
+    chains.map((ch) => [ch, nyItems(st, ch, tier).map((x, k) => (x[6] || !x[1] ? Infinity : nyWeighed(x, defs[k]) ? x[5] * defs[k][3] : nyPacks(x, defs[k]) * x[3]))]),
+  );
   // План для набору мереж: кожну позицію — там, де вона найдешевша.
   const plan = (set) => {
     const pick = defs.map((_, k) => set.reduce((best, ch) => (cost[ch][k] < (best ? cost[best][k] : Infinity) ? ch : best), null));
@@ -1613,67 +2126,27 @@ async function renderNewYear() {
   if (chains.length > 1) plans.push({ label: chains.length > 2 ? 'Усі мережі' : 'Дві мережі', ...plan(chains) });
   // Мережі, що в плані нічого не дають, прибираємо (план «усі» може обійтися меншою кількістю).
   for (const p of plans) p.used = [...new Set(p.pick.filter(Boolean))];
-  nyPlans = plans;
-  if (nyPick >= plans.length) nyPick = 0;
-  const base = plans[0];
-  const tabs =
-    plans.length > 1
-      ? `<div class="seg ny__tabs" role="tablist">${plans
-          .map(
-            (p, i) => `<button type="button" data-ny="${i}" aria-pressed="${i === nyPick}">${p.label}<small>${grn(p.total)}${
-              i && base.total - p.total >= 1 && p.covered >= base.covered ? ` · −${grn(base.total - p.total)}` : ''
-            }</small></button>`,
-          )
-          .join('')}</div>`
-      : '';
-  const p = plans[nyPick];
-  const groups = p.used
-    .map((ch) => {
-      const ks = defs.map((_, k) => k).filter((k) => p.pick[k] === ch);
-      const sum = ks.reduce((a, k) => a + cost[ch][k], 0);
-      return `<div class="ny__group">
-        <div class="ny__ghead"><span class="chain chain--${ch}">${esc(CHAINS[ch])}</span><span class="note">${ks.length} ${plural(ks.length, 'позиція', 'позиції', 'позицій')}</span><b>${grn(sum)}</b></div>
-        <ul class="ny__list">${ks
-          .map((k) => {
-            const [, id, name, , , , , tag] = st.basket.chains[ch].items[k];
-            const badge = tag === 'card' ? '<small class="ny__tag ny__tag--card">з карткою</small>' : tag ? `<small class="ny__tag">від ${tag} шт</small>` : '';
-            return `<li><span>${esc(defs[k][1])}</span><a href="#/p/${id}">${esc(name)}</a><b>${grn(cost[ch][k])}${badge}</b></li>`;
-          })
-          .join('')}</ul>
-      </div>`;
-    })
-    .join('');
-  const miss = defs.filter((_, k) => !p.pick[k]).map((d) => d[1]);
-  // Страви: скільки коштує кожна у вибраному варіанті (інгредієнти — за ціною за одиницю там, де їх купуємо).
-  const keyIdx = new Map(defs.map((d, k) => [d[0], k]));
-  const dishes = (st.basket.dishes || [])
-    .map(([name, parts]) => {
-      const sum = parts.reduce((a, [key, q]) => {
-        const k = keyIdx.get(key);
-        const ch = p.pick[k];
-        return a + (ch ? (cost[ch][k] / defs[k][3]) * q : 0);
-      }, 0);
-      const what = parts.map(([key]) => defs[keyIdx.get(key)]?.[1]).filter(Boolean).join(', ');
-      return `<div class="ny__dish" title="${esc(what)}"><span>${esc(name)}</span><b>${grn(sum)}</b></div>`;
-    })
-    .join('');
-  const save = base.total - p.total;
-  const lead =
-    nyPick === 0
-      ? plans.length > 1
-        ? `Найдешевше все в одному магазині — у ${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
-        : `${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
-      : `${p.used.map((ch) => esc(CHAINS[ch])).join(' + ')}: <b>${grn(p.total)}</b>${save >= 1 ? ` — на <b>${grn(save)}</b> (${Math.round((save / base.total) * 100)}%) дешевше, ніж усе в ${esc(CHAINS[base.used[0]])}` : ''}.`;
-  el.innerHTML = `<div class="panel__head"><h2>🎄 Новорічний кошик</h2></div>
-    <p class="note">Продукти для основних страв новорічного столу на 4 людини: у кожній позиції — найдешевший відповідний товар мережі в місті ${esc(state.city.name)}, з акціями${MULTI_CHAIN ? ', ціною з карткою АТБ і ціною «від 2–3 шт», якщо стільки й треба' : ' і ціною з карткою АТБ'}.${plans.length > 1 ? ' Можна купити все в одному магазині або розділити між мережами — так дешевше.' : ''}</p>
-    ${tabs}
-    <p class="compare__summary">${lead}</p>
-    ${dishes ? `<h3 class="ny__h">Страви</h3><div class="ny__dishes">${dishes}</div><h3 class="ny__h">Що де купити</h3>` : ''}
-    <div class="ny__groups">${groups}</div>
-    ${miss.length ? `<p class="note">Немає в жодній мережі міста: ${esc(miss.join(', '))}.</p>` : ''}
-    <div class="cart-actions"><button type="button" class="btn ny__add" data-ny-add="${nyPick}">${BAG}Додати в список покупок</button></div>
-    <p class="note">Суми орієнтовні — за ціною за кг чи л у потрібній кількості; у список кладемо цілі упаковки. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
+  return { cost, plans };
 }
+// Позиція кошика x (рядок мережі) для def: ваговий товар (купуємо на вагу) чи штучний (цілі упаковки).
+// Старі файли статистики ще без прапорця — тоді дивимось на сам товар, якщо його каталог завантажено.
+function nyWeighed(x, def) {
+  if (x[8] != null) return x[8] === 1;
+  const prod = state.byId.get(x[1]);
+  return prod ? prod.unit === 'кг' : x[4] === 1 && def[2] === 'кг';
+}
+const nyNum = (v) => String(+v.toFixed(2)).replace('.', ',');
+// Як порахована позиція: вагові — «1,9 кг × 9,99 грн/кг», штучні — «треба 0,4 кг: 2 уп. по 0,3 кг × 39,90 грн».
+function nyCalc(x, def) {
+  const u = def[2];
+  if (nyWeighed(x, def)) return `${nyNum(def[3])} ${u} × ${fmtPrice(x[5])} грн/${u}`;
+  const n = nyPacks(x, def);
+  const pack = u === 'шт' ? `${nyNum(x[4])} шт` : `${nyNum(x[4])} ${u}`;
+  return `треба ${nyNum(def[3])} ${u}: ${n} уп. по ${pack} × ${fmtPrice(x[3])} грн`;
+}
+// Скільки упаковок штучного товару треба (невеликий недобір, до 15% упаковки, — не докуповуємо).
+const nyPacks = (x, def) => Math.max(1, Math.ceil(def[3] / x[4] - 0.15));
+
 // Додає вибраний варіант новорічного кошика в список покупок (цілі упаковки, вагові — у кг).
 function addNewYear(i) {
   const p = nyPlans?.[i];
@@ -1683,11 +2156,12 @@ function addNewYear(i) {
     const defs = st.basket.items;
     p.pick.forEach((ch, k) => {
       if (!ch) return;
-      const [, id, name, , inPack] = st.basket.chains[ch].items[k];
+      const x = nyItems(st, ch, p.tier || nyPlans.tier)[k];
+      const [, id, name] = x;
       const need = defs[k][3];
       const prod = state.byId.get(id);
-      const unit = prod?.unit || (inPack === 1 && defs[k][2] === 'кг' ? 'кг' : 'шт');
-      const q = unit === 'кг' ? Math.max(0.1, Math.round(need * 10) / 10) : Math.max(1, Math.ceil(need / inPack - 0.15));
+      const unit = nyWeighed(x, defs[k]) ? 'кг' : prod?.unit && prod.unit !== 'кг' ? prod.unit : 'шт';
+      const q = unit === 'кг' ? Math.max(0.1, Math.round(need * 10) / 10) : nyPacks(x, defs[k]);
       const old = cart[id];
       cart[id] = { q: old ? Math.max(old.q, q) : q, done: false, name: prod?.name || name, img: prod?.img || '', unit, chain: ch };
       n++;
@@ -1699,9 +2173,15 @@ function addNewYear(i) {
 
 function bindCart() {
   app.addEventListener('click', async (e) => {
-    const ny = e.target.closest('[data-ny]');
+    const ny = e.target.closest('.ny__tabs [data-ny]'); // не просто [data-ny]: такий атрибут має й <html> у новорічному оформленні (ny.js)
     if (ny) {
       nyPick = Number(ny.dataset.ny);
+      return renderNewYear();
+    }
+    const tier = e.target.closest('.ny__tiers [data-ny-tier]');
+    if (tier) {
+      nyTier = tier.dataset.nyTier;
+      nyPick = 0;
       return renderNewYear();
     }
     const add = e.target.closest('[data-ny-add]');
@@ -1787,6 +2267,9 @@ for (const [k, v] of new URLSearchParams(location.search)) {
   if (k === 'sale' || k === 'card' || k === 'inflated' || k === 'local') filters[k] = v === '1';
   else if (k in filters) filters[k] = v;
 }
+// Сторінка каталогу для пошуковиків (/catalog/<розділ>/, адресу вже змінив boot.js на #/all): одразу цей розділ, без інших фільтрів.
+const seoGroup = app.querySelector('.seo[data-group]')?.dataset.group;
+if (seoGroup != null) Object.assign(filters, { q: '', group: seoGroup, cat: '', sale: false, card: false, inflated: false, local: false, honest: false, pmin: '', pmax: '' });
 delete filters.low; // прибраний фільтр «★ Найнижча ціна» (міг лишитися в sessionStorage)
 if (filters.sort === 'per-asc') filters.sort = 'per-kg'; // колишнє «Дешевші за кг/л»
 // Колишні сортування «Спершу завищені/реальні акції»: завищені тепер — фільтр.
@@ -1924,7 +2407,10 @@ async function lookupBarcode(q) {
 // або знімок штрихкоду звичайною камерою телефону («Сфотографувати»: її автофокус краще бере дрібні штрихкоди).
 // Розпізнає вбудований BarcodeDetector (Chrome, Android), інакше — бібліотека ZXing (Safari, iPhone).
 const SCAN_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
-const ZXING = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/+esm';
+// Бібліотека — копія @zxing/browser 0.1.5 (з @zxing/library 0.21.0) на самому сайті, у vendor/zxing/, а не зі стороннього CDN:
+// так її не можна підмінити на чужому сервері, і політика безпеки (CSP) пускає скрипти лише з цього сайту.
+// Шлях від кореня — щоб працював і з тестової копії /test/.
+const ZXING = '/vendor/zxing/browser.js';
 const hasDetector = async () => 'BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats().catch(() => [])).includes('ean_13');
 // Задня камера з високою роздільністю (щоб штрихкод читався з відстані, коли камера близько не фокусується).
 const CAMERA = { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } };
@@ -2019,7 +2505,7 @@ function filtered() {
       (!filters.sale || p.oldPrice) &&
       (!filters.card || state.chain !== 'atb' || p.cardPrice) &&
       (!filters.inflated || inflation(p) > 0) &&
-      (!filters.local || !p.from) &&
+      (!filters.local || (!p.from && !p.out)) &&
       // Тютюн — без добірок «Акції» і «Завищені ціни до знижки».
       (!(filters.sale || filters.inflated || filters.honest) || !isTobacco(p)) &&
       (!SKIN || skinPass(p)) &&
@@ -2287,7 +2773,8 @@ const TS_NO_DEALS = new Set(['Дім, одяг і дозвілля', 'Товар
 // менше десяти — добираємо другим, третім… товаром з категорій, знову за розміром знижки.
 let tsDeals = null;
 // Звідки беремо товари для головної: на сайті з усіма мережами — з усіх уже завантажених мереж міста.
-const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && state.chains.includes(chainOf(p))) : state.products);
+// Лише те, що є у вибраному місті: без товарів з ціною найближчого міста (from) і «немає в наявності» (out).
+const tsPool = () => (MULTI_CHAIN ? state.all.filter((p) => !p.from && !p.out && state.chains.includes(chainOf(p))) : state.products.filter((p) => !p.from && !p.out));
 const tsChainPool = (chains) => state.all.filter((p) => chains.includes(chainOf(p)));
 // «Приємність» товару для вітрини (ті самі правила, що в scraper/chain-deals.js): смачні розділи, знижка ≈20–50%,
 // звичайна ціна покупки. 0 — у вітрину не беремо (алкоголь, хімія, гігієна, товари для дому й тварин…).
@@ -2625,7 +3112,7 @@ function skinHome() {
     .filter((p) => p.img && !isAdult(p) && isInflated(p.oldPrice, p.regular))
     .sort((a, b) => inflation(b) - inflation(a))
     .slice(0, 3);
-  const nInflated = state.products.filter((p) => inflation(p) > 0 && !isTobacco(p)).length;
+  const nInflated = tsPool().filter((p) => inflation(p) > 0 && !isTobacco(p)).length;
   const fakesHtml = fakes.length
     ? `<section>
       <div class="ts-sec__head"><div><span class="ts-num">02 / ЖАБА ДУШИТЬ</span><h2 class="ts-h2">Знижки, що не знижки</h2></div>
@@ -2822,7 +3309,7 @@ function skinProduct(p) {
       ${row('Мінімум за 30 днів', p.min30 ? fmtPrice(p.min30) : null)}
       ${row('Акція діє до', p.until ? fmtDate(parseDate(p.until), false) : null)}
       ${row('Заявлена знижка', tsPct(p))}
-      ${row('Чесна знижка', h != null ? `−${h}%` : null, { ok: 'ts-good', mild: 'ts-mild', bad: 'ts-bad' }[verdict])}
+      ${row('Чесна знижка', h == null ? null : h > 0 ? `−${h}%` : h < 0 ? `+${-h}%` : '0%', { ok: 'ts-good', mild: 'ts-mild', bad: 'ts-bad' }[verdict])}
       ${box ? `<p>${box.querySelector('span')?.innerHTML || ''}</p>` : `<p>${{ ok: '«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.', mild: '«Стара» ціна на цінику трохи вища, ніж товар реально коштував до акції, але знижка все одно помітна.', bad: '«Стара» ціна на цінику вища, ніж товар реально коштував до акції.' }[verdict]}</p>`}
       <span class="ts-stamp">${{ ok: 'ЧЕСНО', mild: 'ПРИКРАШЕНО', bad: 'ЗАВИЩЕНО' }[verdict]}</span>`;
     if (box) box.replaceWith(proto);
@@ -2830,9 +3317,9 @@ function skinProduct(p) {
   }
   if (MULTI_CHAIN && !p._view) skinWhere(p, prod);
   // «Поруч на полиці»: схожі товари тієї ж категорії — спершу зі знижкою, далі дешевші за одиницю.
-  // Лише ті, що є у вибраному місті: товари з ціною найближчого міста (from) сюди не беремо.
+  // Лише ті, що є у вибраному місті: товари з ціною найближчого міста (from) і «немає в наявності» (out) сюди не беремо.
   if (p.category && !p._view) {
-    const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img && !x.from);
+    const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img && !x.from && !x.out);
     const unit = p._per?.unit;
     const sim = [
       ...same.filter((x) => x.oldPrice && !dishonest(x)).sort((a, b) => discount(b) - discount(a)),
@@ -3004,7 +3491,7 @@ function initSkinEvents() {
     e.preventDefault();
     if (t.dataset.tsSort) return tsSetFilters({ sort: t.dataset.tsSort });
     if (t.dataset.tsReset != null) return tsSetFilters({ group: '', cat: '', sale: false, card: false, inflated: false, local: false, honest: false, pmin: '', pmax: '', chains: [] });
-    if (t.dataset.tsInflated != null) return tsSetFilters({ q: '', group: '', cat: '', inflated: true, sort: 'discount' });
+    if (t.dataset.tsInflated != null) return tsSetFilters({ q: '', group: '', cat: '', inflated: true, local: true, sort: 'discount' });
     const onList = location.hash === '#/all';
     const patch = { group: t.dataset.tsGroup ?? filters.group, cat: t.dataset.tsCat ?? '' };
     if (!onList) patch.q = ''; // з товару — уся категорія, без старого запиту
@@ -3545,15 +4032,16 @@ function renderHome() {
   // У «Цінику» мапи на головній немає — вона лишається на сторінці «Статистика».
   const map = SKIN || state.chain === 'thrash' || PHONE_NAV.matches ? '' : '<section class="panel home-map" id="homeMap"><div class="sk" style="height:320px;border-radius:12px"></div></section>';
   if (!tabs.length) {
-    app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}
+    app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}${PROMO_SLOT}
       ${offers || `<div class="empty"><b>😌</b>${d ? 'Сьогодні ціни не змінилися' : 'Змін поки немає'}<br><span class="note">Знайдіть товар через пошук угорі</span></div>${all}`}`;
     if (map) renderHomeMap($('#homeMap'));
     if (SKIN) bindSkinHero();
+    renderPromoStrip();
     return;
   }
   const stale = d.date !== state.meta.updated ? ` (останній збір у цьому місті — ${fmtDate(parseDate(state.meta.updated))})` : '';
   const changesLink = `<a class="home-all" href="#/today">Усі зміни <b>${tabs.reduce((n, t) => n + t[2].length, 0).toLocaleString('uk')}</b> →</a>`;
-  app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}
+  app.innerHTML = `${SKIN ? skinChainChips() + skinHero() + skinHome() : ''}${map}${PROMO_SLOT}
     <div class="home-head"><div><h1 class="page-title">Що змінилося ${fmtDate(parseDate(d.date), false)}</h1>
       <p class="note today-sub">${esc(state.city.name)}: зміни порівняно з попереднім днем${stale}.</p></div>${changesLink}</div>
     ${tabs
@@ -3566,6 +4054,99 @@ function renderHome() {
       .join('')}${offers}`;
   if (map) renderHomeMap($('#homeMap'));
   if (SKIN) bindSkinHero();
+  renderPromoStrip();
+}
+
+// ---------- Акції АТБ (розділ «Акції» на atbmarket.com) ----------
+// data/promos.json (scraper/promos.js): які акції йдуть, до коли й які товари в них. Ціни й наявність — з каталогу
+// вибраного міста: показуємо лише те, що в ньому є зараз.
+let promosData;
+const loadPromos = () =>
+  (promosData ||= fetch(`${DATA}promos.json`)
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null));
+// Товари акції у вибраному місті: є в каталозі АТБ міста й у наявності; акція ще не скінчилась.
+const promoItems = (pr) => pr.ids.map((id) => state.byId.get(id)).filter((p) => p && chainOf(p) === 'atb' && !p.from && !p.out && !isTobacco(p));
+const promoLive = (pr, date) => !pr.until || pr.until >= date;
+const promoUntil = (pr) => (pr.until ? `до ${fmtDate(parseDate(pr.until), false)}` : '');
+const PROMO_SLOT = '<section class="home-block promo-strip" id="promoStrip" hidden></section>';
+async function renderPromoStrip() {
+  const el = $('#promoStrip');
+  if (!el || state.chain !== 'atb') return;
+  const d = await loadPromos();
+  if (!el.isConnected || !d) return;
+  const today = new Date().toLocaleDateString('sv');
+  const list = d.promos.filter((pr) => promoLive(pr, today)).map((pr) => [pr, promoItems(pr)]).filter(([, n]) => n.length);
+  if (!list.length) return;
+  el.innerHTML = `<div class="section-head"><h2>Акції АТБ <small>${list.length}</small></h2><a href="#/promo">Усі акції →</a></div>
+    <div class="promo-row">${list.map(([pr, n]) => promoTile(pr, n)).join('')}</div>`;
+  el.hidden = false;
+}
+// Акція лише з товарів 18+ (напр. пиво) — плитка розмита до підтвердження віку, як і самі товари.
+const promoAdult = (items) => items.length > 0 && items.every(isAdult);
+const promoTile = (pr, items, n = items.length) => `<a class="promo-tile${promoAdult(items) ? ' card--18' : ''}" href="#/promo/${esc(pr.slug)}">
+    ${promoAdult(items) ? '<span class="age-badge" title="Лише для повнолітніх">18+</span>' : ''}${pr.img ? `<img src="${esc(pr.img)}" alt="" loading="lazy">` : ''}
+    <span class="promo-tile__title">${esc(pr.title)}</span>
+    <span class="note">${n} ${plural(n, 'товар', 'товари', 'товарів')}${pr.until ? ` · ${promoUntil(pr)}` : ''}</span>
+  </a>`;
+async function renderPromos(slug) {
+  document.querySelector('.top').classList.add('is-product');
+  scrollTo(0, 0);
+  app.innerHTML = `${backLink()}<div class="sk" style="height:240px;border-radius:12px"></div>`;
+  const d = await loadPromos();
+  const today = new Date().toLocaleDateString('sv');
+  const live = (d?.promos || []).filter((pr) => promoLive(pr, today));
+  if (!slug) {
+    document.title = 'Акції АТБ — Жаба';
+    const list = live.map((pr) => [pr, promoItems(pr)]).filter(([, n]) => n.length);
+    app.innerHTML = `${backLink()}<h1 class="page-title">Акції АТБ</h1>
+      <p class="note">Акції з розділу «Акції» atbmarket.com — лише товари, що зараз є в магазині АТБ у місті ${esc(state.city.name)}, з цінами цього міста.${d ? ` Перелік акцій за ${fmtDate(parseDate(d.date))}.` : ''}</p>
+      ${list.length ? `<div class="promo-grid">${list.map(([pr, n]) => promoTile(pr, n)).join('')}</div>` : '<div class="empty"><b>🏷️</b>Зараз немає акцій із товарами в цьому місті</div>'}`;
+    return;
+  }
+  const pr = live.find((x) => x.slug === slug) || d?.promos.find((x) => x.slug === slug);
+  if (!pr) {
+    app.innerHTML = `${backLink()}<p class="status">Такої акції немає — можливо, вона вже скінчилась. <a href="#/promo">Усі акції</a></p>`;
+    return;
+  }
+  if (promoAdult(promoItems(pr)) && !ageOk()) {
+    document.title = 'Лише для повнолітніх — Жаба';
+    app.innerHTML = ageGate();
+    return;
+  }
+  document.title = `${pr.title} — акції АТБ — Жаба`;
+  const items = promoItems(pr).sort((a, b) => (b.oldPrice ? discount(b) : 0) - (a.oldPrice ? discount(a) : 0) || a.name.localeCompare(b.name, 'uk'));
+  const ended = !promoLive(pr, today);
+  app.innerHTML = `${backLink()}
+    <div class="promo-head">${pr.img ? `<img src="${esc(pr.img)}" alt="">` : ''}<div>
+      <h1 class="page-title">${esc(pr.title)}</h1>
+      <p class="note">${ended ? `Акція скінчилась ${fmtDate(parseDate(pr.until), false)}.` : pr.until ? `Діє ${promoUntil(pr)} включно.` : ''} ${items.length} ${plural(items.length, 'товар', 'товари', 'товарів')} у магазині АТБ у місті ${esc(state.city.name)}. <a href="https://www.atbmarket.com/promo/${esc(pr.slug)}" target="_blank" rel="noopener">Відкрити на atbmarket.com ↗</a></p>
+    </div></div>
+    ${items.length ? promoGroupsHtml(items) : '<div class="empty"><b>🏷️</b>У цьому місті товарів цієї акції зараз немає</div>'}`;
+  for (const b of app.querySelectorAll('[data-jump]')) b.onclick = () => document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth' });
+}
+// Товари акції — за розділами каталогу (у порядку каталогу), усередині — найбільші знижки першими;
+// угорі — розділи-кнопки для переходу. Один розділ — без заголовків.
+function promoGroupsHtml(items) {
+  const order = (g) => (GROUPS.has(g) ? [...GROUPS.keys()].indexOf(g) : GROUPS.size);
+  const byGroup = new Map();
+  for (const p of items) {
+    const g = p.group || 'Інше';
+    if (!byGroup.has(g)) byGroup.set(g, []);
+    byGroup.get(g).push(p);
+  }
+  const groups = [...byGroup].sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b, 'uk'));
+  if (groups.length < 2) return `<div class="grid">${items.map((p) => card(p)).join('')}</div>`;
+  const icon = (g) => GROUPS.get(g) || '📦';
+  return `<nav class="chips promo-jump" aria-label="Розділи акції">${groups.map(([g, xs], i) => `<button type="button" class="chip" data-jump="pg-${i}">${icon(g)} ${esc(g)} <small>${xs.length}</small></button>`).join('')}</nav>
+    ${groups
+      .map(
+        ([g, xs], i) => `<section class="promo-group" id="pg-${i}">
+          <div class="section-head"><h2>${icon(g)} ${esc(g)} <small>${xs.length}</small></h2></div>
+          <div class="grid">${xs.map((p) => card(p)).join('')}</div>
+        </section>`,
+      )
+      .join('')}`;
 }
 
 function renderToday(tab) {
@@ -3778,12 +4359,16 @@ const RANGES = [
 
 // Мітки з сайту АТБ: знижка («-20% до 27.10») і рекламні кампанії, які на АТБ мають лише
 // короткий значок («DC») з підказкою («Безмежний всесвіт DC») — показуємо підказку.
+// Значок «new» на АТБ теж має підказку, але це загальна реклама інтернет-магазину («з'явилося ще більше нових товарів…»),
+// а не кампанія, — показуємо коротко «Новинка».
 const KNOWN_HINTS = { DC: 'Безмежний всесвіт DC' }; // для даних, зібраних до появи поля labels
 function labelsHtml(p) {
   const labels = p.labels || (p.label ? [{ text: p.label, hint: KNOWN_HINTS[p.label] }] : []);
   return labels
     .map((l) =>
-      l.hint
+      /^new$/i.test(l.text?.trim())
+        ? '<span class="product__label product__label--new">Новинка</span>'
+        : l.hint
         ? `<span class="product__promo" title="Рекламна кампанія АТБ">🎁 ${esc(l.hint)}</span>`
         : `<span class="product__label">${esc(l.text)}</span>`,
     )
@@ -3828,6 +4413,30 @@ function honestBox(p) {
   return `<p class="${ok ? 'ok-box' : mild ? 'warn-box warn-box--mild' : 'warn-box'}"><b>${ok ? '✓' : p.min30Sale ? '🔁' : mild ? '≈' : '⚠'}</b><span>${what}${note}</span></p>`;
 }
 
+// «Поділитися»: товар АТБ — посиланням на його статичну сторінку /p/<id>/ (гарне прев'ю в месенджерах, її бачить Google;
+// будує .github/seo/build.mjs), інші — поточною адресою. Системне вікно «Поділитися» — лише на сенсорних пристроях:
+// на ПК (Windows) воно часто не відкривається («Не вдалося показати способи надсилання»), тож там копіюємо посилання.
+const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
+function bindShare(p) {
+  const btn = $('#shareBtn');
+  if (!btn) return;
+  btn.onclick = async () => {
+    // ?go — статична сторінка одразу відкриває товар у сайті (прев'ю в месенджерах лишається з неї).
+    const url = chainOf(p) === 'atb' ? `${location.origin}/p/${p.id}/?go` : location.href;
+    const text = `${p.name} — ${fmtPrice(p.price)} грн${p.oldPrice ? ` (акція, було ${fmtPrice(p.oldPrice)})` : ''}. Історія ціни на «Жабі»:`;
+    track('feature/share');
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ title: p.name, text, url }).catch(() => {});
+    try {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      btn.lastChild.textContent = 'Посилання скопійовано';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => btn.isConnected && (btn.lastChild.textContent = 'Поділитися'), 2500);
+    } catch {
+      prompt('Скопіюйте посилання:', url);
+    }
+  };
+}
+
 async function renderProduct(id, slug) {
   document.querySelector('.top').classList.add('is-product');
   const seq = ++productSeq;
@@ -3864,7 +4473,9 @@ async function renderProduct(id, slug) {
             ? `<p class="elsewhere-box">Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>.${state.byId.has(id) ? ` <a href="#/p/${id}">Показати для міста ${esc(state.city.name)}</a>` : ''}</p>`
             : p.from
               ? `<p class="elsewhere-box">Цього товару немає в магазині АТБ у місті ${esc(state.city.name)}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, де він є.</p>`
-              : chainOf(p) === 'thrash'
+              : p.out
+                ? `<p class="elsewhere-box"><b>Немає в наявності</b> в магазині ${esc(CHAINS[chainOf(p)] || 'АТБ')} у місті ${esc(state.city.name)}${/^\d{4}-\d\d-\d\d$/.test(p.out) ? ` з ${fmtDate(parseDate(p.out), false)}` : ''}. Ціна — остання, яку показує магазин.</p>`
+                : chainOf(p) === 'thrash'
                 ? `<p class="elsewhere-box">Акція «Траш!»${p.until ? ` до ${fmtDate(parseDate(p.until), false)}` : ''}, у всіх магазинах мережі. Звичайних цін «Траш!» не публікує — є лише ціна до знижки.</p>`
                 : ''
         }
@@ -3880,7 +4491,7 @@ async function renderProduct(id, slug) {
         ${honestBox(p)}
         ${ageNote(p)}
         <div id="warn"></div>
-        <div class="product__actions"><span class="fav-actions">${favActions(p)}</span>${cartToggle(p)}<a class="btn btn--primary" href="${CHAIN_SITE[chainOf(p)][0]}${esc(p.url)}" target="_blank" rel="noopener">Відкрити на ${CHAIN_SITE[chainOf(p)][1]} ↗</a></div>
+        <div class="product__actions"><span class="fav-actions">${favActions(p)}</span>${cartToggle(p)}<button class="btn share-btn" id="shareBtn">${SHARE}Поділитися</button><a class="btn btn--primary" href="${CHAIN_SITE[chainOf(p)][0]}${esc(p.url)}" target="_blank" rel="noopener">Відкрити на ${CHAIN_SITE[chainOf(p)][1]} ↗</a></div>
       </div>
     </div>
     <section class="panel">
@@ -3901,6 +4512,7 @@ async function renderProduct(id, slug) {
         : ''
     }`;
   bindFavTarget(p);
+  bindShare(p);
   if (SKIN) skinProduct(p);
   if ($('#vs')) renderChainVs($('#vs'), p);
   if ($('#compare')) renderCompare($('#compare'), p);
@@ -4162,7 +4774,7 @@ async function renderVs(el, p, other, onChange) {
   const seq = (el._vsSeq = (el._vsSeq || 0) + 1);
   const cats = await loadChainCats();
   if (seq !== el._vsSeq) return;
-  const pool = state.all.filter((x) => chainOf(x) === other && !x.from);
+  const pool = state.all.filter((x) => chainOf(x) === other && !x.from && !x.out);
   const ranked = pool
     .map((x) => [x, matchScore(p, x)])
     .filter(([, sc]) => sc >= MATCH_SHOW)
@@ -4354,7 +4966,7 @@ function chainItems(chain) {
     itemsLen = state.all.length;
     items = new Map();
   }
-  if (!items.has(chain)) items.set(chain, (chain === 'thrash' ? state.thrash : state.all).filter((x) => chainOf(x) === chain && !x.from));
+  if (!items.has(chain)) items.set(chain, (chain === 'thrash' ? state.thrash : state.all).filter((x) => chainOf(x) === chain && !x.from && !x.out));
   return items.get(chain);
 }
 function peerOf(p, chain) {
@@ -4910,7 +5522,7 @@ let favFromBack = '#/';
 const backLink = (to = backTo) => {
   const p = to.startsWith('#/p/') && state.byId.get(parseInt(to.slice(4), 10));
   const name = p && (p.name.length > 40 ? `${p.name.slice(0, 38).trim()}…` : p.name);
-  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/dev/feedback' ? 'Відгуки' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
+  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/dev/feedback' ? 'Відгуки' : to === '#/promo' ? 'Акції АТБ' : to.startsWith('#/promo/') ? 'Акція' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
   return `<a class="back" href="${esc(to)}">← ${esc(label)}</a>`;
 };
 
@@ -4969,6 +5581,7 @@ function route(e) {
   if (onFavs) $('#favLink').setAttribute('aria-current', 'page');
   else $('#favLink').removeAttribute('aria-current');
   const today = location.hash.match(/^#\/today(?:\/(\w+))?/);
+  const promo = location.hash.match(/^#\/promo(?:\/([\w-]+))?$/);
   trackView(m);
   const render = () => {
     // Помилка всередині startViewTransition не дійде до жодного обробника — сторінка лишилася б із заглушками.
@@ -4986,10 +5599,13 @@ function route(e) {
         renderCart();
       }
       else if (today) renderToday(today[1]);
+      else if (promo) renderPromos(promo[1]);
       else renderList();
     } catch (err) {
       console.error(err);
-      app.innerHTML = '<p class="status">Не вдалося показати сторінку.<br><button onclick="location.reload()">Оновити</button></p>';
+      // Без onclick="…" у розмітці: вбудовані обробники забороняє політика безпеки (CSP в index.html).
+      app.innerHTML = '<p class="status">Не вдалося показати сторінку.<br><button type="button" id="reloadBtn">Оновити</button></p>';
+      $('#reloadBtn').addEventListener('click', () => location.reload());
     }
     if (restore != null) scrollTo(0, restore);
   };
@@ -5153,7 +5769,8 @@ function openWelcome() {
 }
 // Вітальне вікно відкривається з панелі розробника (?dev=<пароль>) — кнопки в шапці немає.
 
-app.innerHTML = skeleton();
+// На сторінці товару для пошуковиків (/p/<id>/) у #app уже є текст про товар — лишаємо його, поки не намалюється сама сторінка.
+if (!app.querySelector('.seo')) app.innerHTML = skeleton();
 loadCities()
   .then(loadData)
   .then(() => {

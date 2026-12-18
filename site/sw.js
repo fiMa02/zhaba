@@ -1,5 +1,5 @@
 // Оболонка сайту — з кешу; дані — спершу з мережі (щоб ціни були свіжими), з кешу лише офлайн.
-const V = 140; // збільшувати разом із ?v= в index.html при кожній зміні сайту
+const V = 163; // збільшувати разом із ?v= в index.html при кожній зміні сайту
 const CACHE = `pricetrail-v${V}`;
 // Обране (копія з localStorage сторінки) і вже надіслані сповіщення — не видаляються при оновленні.
 const STATE = 'pricetrail-state';
@@ -7,7 +7,7 @@ const STATE = 'pricetrail-state';
 const DATA_ORIGIN = 'https://data.zhaba.in.ua';
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const DATA = DATA_ORIGIN && !LOCAL ? `${DATA_ORIGIN}/` : 'data/';
-const SHELL = ['./', 'index.html', `style.css?v=${V}`, `app.js?v=${V}`, 'icon.svg', 'manifest.webmanifest'];
+const SHELL = ['./', 'index.html', `boot.js?v=${V}`, `style.css?v=${V}`, `app.js?v=${V}`, 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
