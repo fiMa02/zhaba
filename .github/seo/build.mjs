@@ -252,7 +252,7 @@ for (const [g, list] of sorted) {
   urls.push(`${ORIGIN}/catalog/${slugify(g)}/`);
 }
 
-// ---------- Статистика й новорічний кошик (data/stats/<місто>.json, лише АТБ — як на основному сайті) ----------
+// ---------- Статистика й новорічний кошик (data/stats/<місто>.json: АТБ, а де є — і Сільпо, як на основному сайті) ----------
 // /stats/ і /stats/<місто>/ — «Що дорожчає найшвидше» + підсумок новорічного кошика; /novorichnyi-koshyk/ і
 // /novorichnyi-koshyk/<місто>/ — сам кошик (страви, що купити, скільки коштує). Це теж сам сайт: boot.js міняє адресу
 // на /#/stats (кошик — на /#/list: на сайті він у списку покупок), місто app.js бере з data-city (якщо людина ще не вибрала свого), а data-scroll="ny" — прокрутити до кошика.
@@ -265,9 +265,10 @@ const inCity = (slug) => (slug === 'kyiv' ? 'у Києві' : `у місті ${c
 // Новорічний кошик АТБ у місті — та сама арифметика, що в app.js (renderNewYear): вагові — за потрібну вагу,
 // штучні — цілими упаковками (недобір до 15% упаковки не докуповуємо).
 // tier — варіант кошика (scraper/stats.js): cheap — найдешевші товари, mid — типові (посередині за ціною), top — дорогі.
-function nyBasket(st, tier) {
+// chain — мережа (atb або silpo; Сільпо — лише в містах, де він є, — тоді його кошик є в stats).
+function nyBasket(st, tier, chain = 'atb') {
   const b = st?.basket;
-  const atb = b?.chains?.atb;
+  const atb = b?.chains?.[chain];
   const ch = tier === 'cheap' ? atb : atb?.[tier] || atb;
   if (!ch) return null;
   const defs = b.items;
@@ -294,9 +295,10 @@ function nyBasket(st, tier) {
   return { rows, have, dishes, total: have.reduce((a, r) => a + r.cost, 0), hist, date: st.date };
 }
 // Докладно сторінка показує середній варіант; tiers — усі три (для порівняння).
-function nyAll(st) {
-  const mid = nyBasket(st, 'mid');
-  if (mid) mid.tiers = { cheap: nyBasket(st, 'cheap'), mid, top: nyBasket(st, 'top') };
+function nyAll(st, chain = 'atb') {
+  const mid = nyBasket(st, 'mid', chain);
+  if (mid) mid.tiers = { cheap: nyBasket(st, 'cheap', chain), mid, top: nyBasket(st, 'top', chain) };
+  if (mid && chain === 'atb') mid.silpo = nyAll(st, 'silpo');
   return mid;
 }
 const TIER_NAMES = [['cheap', 'Найдешевший'], ['mid', 'Середній'], ['top', 'Найдорожчий']];
@@ -317,6 +319,26 @@ function nyTiers(ny) {
     .map((r, k) => `<tr><th>${esc(r.def[1])} <small>${num(r.def[3])} ${r.def[2]}</small></th>${list.map(([key]) => cell(t[key].rows[k])).join('')}</tr>`)
     .join('')}</tbody></table></div></section>
 <h2>Середній варіант докладно</h2>`;
+}
+// АТБ чи Сільпо: суми трьох варіантів обох мереж, покупка «кожна позиція там, де дешевше» і таблиця позицій
+// середнього варіанта (як «Дві мережі» в кошику на сайті). Товари Сільпо — без посилань (сторінки для Google — лише АТБ).
+function nySilpo(ny, where) {
+  const s = ny.silpo;
+  if (!s) return '';
+  const both = ny.rows.reduce((a, r, k) => {
+    const v = [r, s.rows[k]].filter((y) => y && !y.miss).map((y) => y.cost);
+    return a + (v.length ? Math.min(...v) : 0);
+  }, 0);
+  const cheaper = ny.rows.filter((r, k) => !r.miss && !s.rows[k].miss && s.rows[k].cost < r.cost).length;
+  const cell = (r, link) => (!r || r.miss ? '<td>—</td>' : `<td><b>${grn(r.cost)}</b><br><small>${r.packs > 1 ? `${r.packs} × ` : ''}${link ? pLink(r.id, esc(r.name)) : esc(r.name)}</small></td>`);
+  return `<section class="seo-sec"><h2>АТБ чи Сільпо: де дешевше ${where}</h2>
+<ul class="seo-cities">${TIER_NAMES.filter(([k]) => ny.tiers[k] && s.tiers[k])
+    .map(([k, n]) => `<li><span>${n} варіант</span><span>АТБ <b>${grnR(ny.tiers[k].total)}</b> · Сільпо <b>${grnR(s.tiers[k].total)}</b></span></li>`)
+    .join('')}</ul>
+<p>Середній варіант, якщо кожну позицію купувати там, де вона дешевша: <b>${grnR(both)}</b>${cheaper ? ` (у Сільпо дешевше ${cheaper} ${plural(cheaper, 'позиція', 'позиції', 'позицій')})` : ' — у Сільпо жодна позиція не дешевша, тож усе вигідніше брати в АТБ'}.</p>
+<div class="seo-scroll"><table class="seo-table"><thead><tr><th>Позиція (середній варіант)</th><th>АТБ</th><th>Сільпо</th></tr></thead><tbody>${ny.rows
+    .map((r, k) => `<tr><th>${esc(r.def[1])} <small>${num(r.def[3])} ${r.def[2]}</small></th>${cell(r, true)}${cell(s.rows[k])}</tr>`)
+    .join('')}</tbody></table></div></section>`;
 }
 const nyYear = (d) => (+d.slice(5, 7) >= 7 ? +d.slice(0, 4) + 1 : +d.slice(0, 4));
 const stats = cities.map((c) => ({ c, st: read(`stats/${c.slug}.json`, null) })).filter((x) => x.st);
@@ -344,19 +366,36 @@ function nyBody(c, ny) {
 <nav class="seo-crumbs"><a href="/novorichnyi-koshyk/">Новорічний кошик</a> › <a href="/stats/${c.slug}/">Статистика ${esc(c.name)}</a></nav>
 <h1>Новорічний кошик ${year} ${where}</h1>
 <p class="seo-price">${grnR(ny.total)} <small>продукти на новорічний стіл для 4 людей в АТБ ${where} — середній варіант</small></p>
-<p>Для основних страв новорічного столу — три варіанти: з найдешевших товарів АТБ ${where}, з типових (посередині за ціною серед відповідних товарів) і з дорогих (дорожчих за більшість; у ньому й справжня червона ікра, в інших — імітована). Ціни з акціями й з карткою АТБ.${trend} Ціни за ${fmtDate(ny.date)}.</p>
+<p>Для основних страв новорічного столу — три варіанти: з найдешевших товарів АТБ ${where}${ny.silpo ? ' (нижче — те саме в Сільпо й порівняння)' : ''}, з типових (посередині за ціною серед відповідних товарів) і з дорогих (дорожчих за більшість; у ньому й справжня червона ікра, в інших — імітована). Ціни з акціями й з карткою АТБ.${trend} Ціни за ${fmtDate(ny.date)}.</p>
 ${nyTiers(ny)}
 ${spark ? `<section class="seo-sec"><h2>Як змінювалась вартість кошика</h2>${spark.replace('class="spark"', 'class="seo-spark"')}</section>` : ''}
 ${ny.dishes.length ? `<section class="seo-sec"><h2>Скільки коштують страви</h2><ul class="seo-cities">${ny.dishes.map(([n, v, miss]) => `<li><span>${esc(n)}${miss.length ? ` <small>без: ${esc(miss.join(', ').toLowerCase())}</small>` : ''}</span><b>${grnR(v)}</b></li>`).join('')}</ul></section>
 ${ny.dishes.map(([n, v, , parts]) => `<section class="seo-sec"><h3>${esc(n)} — ${grnR(v)}</h3><ul class="seo-cities">${parts
         .map(([r, q]) => `<li><span>${esc(r.def[1])} — ${num(q)} ${r.def[2]}${r.miss ? '' : ` <small>× ${grn(r.unitPrice)}/${r.def[2]}</small>`}</span><b>${r.miss ? 'немає в АТБ' : grn(r.unitPrice * q)}</b></li>`)
         .join('')}</ul></section>`).join('')}` : ''}
+${nySilpo(ny, where)}
 <section class="seo-sec"><h2>Що купити в АТБ</h2><ul class="seo-cities">${items}</ul>${miss.length ? `<p class="note">Немає в АТБ міста: ${esc(miss.join(', '))} — у суму не входить.</p>` : ''}</section>
 <p class="note">Штучні товари рахуємо цілими упаковками, вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву.</p>
 ${ny.have.some((r) => catalog[r.id]?.group === 'Алкоголь') ? `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>` : ''}
 <a class="btn btn--primary" href="/#/list">Відкрити кошик і додати в список покупок</a>
 </div>`;
 }
+
+// Сільпо (де є): та сама картина «що дорожчає», коротше; товари — без посилань (сторінки для Google є лише в АТБ).
+function silpoRising(r, where) {
+  if (!r) return '';
+  return `<section class="seo-sec"><h2>Сільпо ${where}: що дорожчає</h2>
+<p>За ${r.days} ${plural(r.days, 'день', 'дні', 'днів')} звичайні ціни Сільпо змінилися в середньому на <b>${pct(r.avg)}</b>: подорожчало ${r.up.toLocaleString('uk')} ${plural(r.up, 'товар', 'товари', 'товарів')}, подешевшало ${r.down.toLocaleString('uk')}.</p>
+<ul class="seo-cities">${r.cats
+    .slice(0, 10)
+    .map(([n, v, k]) => `<li><span>${esc(n)} <small>${k} ${plural(k, 'товар', 'товари', 'товарів')}</small></span><b>${pct(v)}</b></li>`)
+    .join('')}</ul>
+${r.top?.length ? `<h3>Товари Сільпо, що найбільше подорожчали</h3><ul class="seo-cities">${r.top
+    .slice(0, 10)
+    .map(([, n, a, b, v]) => `<li><span>${esc(n)}</span><span>${grn(a)} → <b>${grn(b)}</b> (${pct(v, 0)})</span></li>`)
+    .join('')}</ul>` : ''}</section>`;
+}
+const chainsName = (st) => (st.rising?.silpo || st.basket?.chains?.silpo ? 'АТБ і Сільпо' : 'АТБ');
 
 function statsBody(c, st, ny) {
   const r = st.rising?.atb;
@@ -375,9 +414,10 @@ ${r.top?.length ? `<section class="seo-sec"><h2>Товари, що найбіл�
     : '<p>Історія цін у цьому місті ще коротка — порахуємо, щойно набереться тиждень.</p>';
   return `<div class="seo" data-city="${c.slug}">
 <nav class="seo-crumbs"><a href="/stats/">Статистика цін</a></nav>
-<h1>Статистика цін АТБ ${where}: що дорожчає найшвидше</h1>
+<h1>Статистика цін ${chainsName(st)} ${where}: що дорожчає найшвидше</h1>
 ${rising}
-${ny ? `<section class="seo-sec"><h2>Новорічний кошик ${nyYear(ny.date)}</h2><p>Продукти на новорічний стіл для 4 людей в АТБ ${where} — <b>${grnR(ny.total)}</b>. <a href="/novorichnyi-koshyk/${c.slug}/">Страви й що купити →</a></p></section>` : ''}
+${silpoRising(st.rising?.silpo, where)}
+${ny ? `<section class="seo-sec"><h2>Новорічний кошик ${nyYear(ny.date)}</h2><p>Продукти на новорічний стіл для 4 людей в АТБ ${where} — <b>${grnR(ny.total)}</b>${ny.silpo ? `, у Сільпо — <b>${grnR(ny.silpo.total)}</b> (середній варіант)` : ''}. <a href="/novorichnyi-koshyk/${c.slug}/">Страви й що купити →</a></p></section>` : ''}
 <a class="btn btn--primary" href="/#/stats">Відкрити статистику на сайті</a>
 </div>`;
 }
@@ -392,8 +432,8 @@ for (const { c, st } of stats) {
   writePage(
     `stats/${c.slug}`,
     appPage({
-      title: `Що дорожчає в АТБ ${inCity(c.slug)} — статистика цін | Жаба`,
-      desc: `${r ? `Звичайні ціни АТБ ${inCity(c.slug)} за ${r.days} днів: ${pct(r.avg)} у середньому, подорожчало ${r.up} товарів. ` : ''}Категорії й товари, що дорожчають найшвидше${ny ? `, новорічний кошик — ${grnR(ny.total)}` : ''}.`,
+      title: `Що дорожчає в ${chainsName(st)} ${inCity(c.slug)} — статистика цін | Жаба`,
+      desc: `${r ? `Звичайні ціни АТБ ${inCity(c.slug)} за ${r.days} днів: ${pct(r.avg)} у середньому, подорожчало ${r.up} товарів. ` : ''}${st.rising?.silpo ? `Сільпо: ${pct(st.rising.silpo.avg)}. ` : ''}Категорії й товари, що дорожчають найшвидше${ny ? `, новорічний кошик — ${grnR(ny.total)}` : ''}.`,
       canon: `/stats/${c.slug}/`,
       body: statsBody(c, st, ny),
     }),
@@ -406,7 +446,7 @@ if (kyivStats) {
     /<\/div>$/,
     `<section class="seo-sec"><h2>Статистика цін в інших містах</h2>${cityLinks('stats', alpha(stats))}</section></div>`,
   );
-  writePage('stats', appPage({ title: 'Статистика цін АТБ: що дорожчає найшвидше | Жаба', desc: `Як змінюються звичайні ціни АТБ у ${stats.length} містах: категорії й товари, що дорожчають найшвидше, новорічний кошик.`, canon: '/stats/', body }));
+  writePage('stats', appPage({ title: 'Статистика цін АТБ і Сільпо: що дорожчає найшвидше | Жаба', desc: `Як змінюються звичайні ціни АТБ у ${stats.length} містах і Сільпо там, де він є: категорії й товари, що дорожчають найшвидше, новорічний кошик.`, canon: '/stats/', body }));
   urls.push(`${ORIGIN}/stats/`);
 }
 for (const { c, ny } of baskets) {
@@ -414,8 +454,8 @@ for (const { c, ny } of baskets) {
   writePage(
     `novorichnyi-koshyk/${c.slug}`,
     appPage({
-      title: `Новорічний кошик ${year} ${inCity(c.slug)} — ціна в АТБ | Жаба`,
-      desc: `Продукти на новорічний стіл для 4 людей в АТБ ${inCity(c.slug)} — ${grnR(ny.total)}: Олів'є, шуба, крабовий салат, курка з картоплею. Скільки коштує кожна страва і що купити.`,
+      title: `Новорічний кошик ${year} ${inCity(c.slug)} — ціна в ${ny.silpo ? 'АТБ і Сільпо' : 'АТБ'} | Жаба`,
+      desc: `Продукти на новорічний стіл для 4 людей в АТБ ${inCity(c.slug)} — ${grnR(ny.total)}${ny.silpo ? `, у Сільпо — ${grnR(ny.silpo.total)}` : ''}: Олів'є, шуба, крабовий салат, курка з картоплею. Скільки коштує кожна страва і що купити.`,
       canon: `/novorichnyi-koshyk/${c.slug}/`,
       body: nyBody(c, ny),
     }),
@@ -428,14 +468,14 @@ if (kyivNy) {
     /<\/div>$/,
     `<section class="seo-sec"><h2>Новорічний кошик в інших містах</h2>${cityLinks('novorichnyi-koshyk', alpha(baskets), (x) => {
       const n = x.ny.rows.length - x.ny.have.length;
-      return `${grnR(x.ny.total)}${n ? ` <small>без ${n} ${plural(n, 'позиції', 'позицій', 'позицій')}</small>` : ''}`;
+      return `${grnR(x.ny.total)}${n ? ` <small>без ${n} ${plural(n, 'позиції', 'позицій', 'позицій')}</small>` : ''}${x.ny.silpo ? ` <small>· Сільпо ${grnR(x.ny.silpo.total)}</small>` : ''}`;
     })}<p class="note">Позиції, яких немає в АТБ міста, у суму не входять — тому суми різних міст не завжди можна порівнювати напряму.</p></section></div>`,
   );
   writePage(
     'novorichnyi-koshyk',
     appPage({
-      title: `Новорічний кошик ${year}: скільки коштує новорічний стіл в АТБ | Жаба`,
-      desc: `Вартість продуктів на новорічний стіл ${year} в АТБ у ${baskets.length} містах: у Києві — ${grnR(kyivNy.ny.total)}. Страви, що купити й як змінювалась ціна.`,
+      title: `Новорічний кошик ${year}: скільки коштує новорічний стіл в АТБ і Сільпо | Жаба`,
+      desc: `Вартість продуктів на новорічний стіл ${year} в АТБ у ${baskets.length} містах і в Сільпо: у Києві — ${grnR(kyivNy.ny.total)} в АТБ${kyivNy.ny.silpo ? `, ${grnR(kyivNy.ny.silpo.total)} у Сільпо` : ''}. Страви, що купити й як змінювалась ціна.`,
       canon: '/novorichnyi-koshyk/',
       body,
     }),
