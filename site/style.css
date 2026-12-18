@@ -580,6 +580,9 @@ button:hover, .btn:hover { border-color: var(--accent); }
 .chart .line { fill: none; stroke: var(--chart-line); stroke-width: 2.5; stroke-linejoin: round; }
 .chart .card-line, .legend .card-line { fill: none; stroke: var(--good); stroke-width: 2; stroke-dasharray: 6 3; }
 .tip__card { color: var(--good); font-weight: 600; }
+/* Ціна за штуку при купівлі від N шт — фіолетова, як мітка «від N шт» на картці */
+.chart .multi-line, .legend .multi-line { fill: none; stroke: #7b3fd1; stroke-width: 2; stroke-dasharray: 2 3; stroke-linecap: round; }
+.tip__multi { color: #b48cf2; font-weight: 600; }
 .chart .area { fill: url(#areaGrad); }
 .chart .sale-band { fill: var(--sale); opacity: .16; }
 :root[data-theme=dark] .chart .sale-band { opacity: .2; }

@@ -223,9 +223,10 @@ const cityDir = () => `${DATA}cities/${state.city.slug}`;
 // Каталоги інших мереж (поки Сільпо — один магазин у Хмельницькому) лежать у data/chains/<мережа>/<місто>/
 // у форматі АТБ, з полем chain; будує scraper/silpo.js. Товари АТБ поля chain не мають.
 // «Траш!» — лише акції, одні на всю мережу: data/chains/thrash/ без міст (будує scraper/thrash.js).
-// Інші мережі (Сільпо, «Траш!») і порівняння з ними — поки лише в тестовій копії (/test/). Основний сайт — тільки АТБ;
+// Тестова копія (/test/) — усі мережі. Основний сайт — АТБ і Сільпо (решта мереж — поки лише в тесті);
 // код той самий, тож зміни переносяться з тесту на основний простим копіюванням файлів.
-const MULTI_CHAIN = /\/test\//.test(location.pathname);
+const TEST_COPY = /\/test\//.test(location.pathname);
+const MULTI_CHAIN = true; // кілька мереж: позначки мереж, вибір магазину, порівняння
 const CHAINS = {
   atb: 'АТБ', silpo: 'Сільпо', fora: 'Фора', thrash: 'Траш!', metro: 'Метро', auchan: 'Ашан', novus: 'Новус',
   tavriav: 'Таврія В', megamarket: 'МегаМаркет', ekomarket: 'ЕкоМаркет', grosh: 'Грош',
@@ -238,7 +239,9 @@ const CHAIN_SITE = {
   grosh: ['https://online.grosh.ua', 'online.grosh.ua'],
 };
 // Мережі з каталогом по містах (data/chains/<мережа>/<місто>/), крім АТБ; «Траш!» — один каталог на всі міста.
-const CITY_CHAINS = ['silpo', 'fora', 'metro', 'auchan', 'novus', 'tavriav', 'megamarket', 'ekomarket', 'grosh'];
+const CITY_CHAINS = TEST_COPY ? ['silpo', 'fora', 'metro', 'auchan', 'novus', 'tavriav', 'megamarket', 'ekomarket', 'grosh'] : ['silpo'];
+// «Траш!» (акції Сільпо-групи на всю мережу) — поки лише в тестовій копії.
+const ACTION_CHAINS = TEST_COPY ? ['thrash'] : [];
 // id товару = база мережі + код. У «сім'ї» мереж коди спільні (той самий товар — той самий код):
 // f — Сільпо, «Траш!», Фора (Fozzy); z — мережі zakaz.ua (номер штрихкоду, scraper/zakaz-ids.json).
 const ID_BASE = { silpo: 10e6, thrash: 20e6, metro: 30e6, auchan: 40e6, novus: 50e6, tavriav: 60e6, megamarket: 70e6, ekomarket: 80e6, fora: 90e6, grosh: 100e6 };
@@ -303,8 +306,8 @@ async function loadCities() {
       fetch(file)
         .then((r) => (r.ok ? r.json() : fallback))
         .catch(() => fallback);
-    const [nearby, ...lists] = await Promise.all([json(`${DATA}chains/nearby.json`, {}), ...[...CITY_CHAINS, 'thrash'].map((c) => json(`${DATA}chains/${c}/cities.json`, []))]);
-    [...CITY_CHAINS, 'thrash'].forEach((c, i) => {
+    const [nearby, ...lists] = await Promise.all([json(`${DATA}chains/nearby.json`, {}), ...[...CITY_CHAINS, ...ACTION_CHAINS].map((c) => json(`${DATA}chains/${c}/cities.json`, []))]);
+    [...CITY_CHAINS, ...ACTION_CHAINS].forEach((c, i) => {
       const own = lists[i].map((x) => state.cities.find((y) => y.slug === x.slug) && { ...state.cities.find((y) => y.slug === x.slug), ...(x.address ? { address: x.address } : {}) }).filter(Boolean);
       for (const x of nearby[c] || []) {
         const city = state.cities.find((y) => y.slug === x.slug);
@@ -515,7 +518,7 @@ function renderSettings(keepScroll = false) {
 // ---------- Конфіденційність ----------
 // Чесний опис того, що сайт зберігає і куди звертається браузер. Оновлювати разом зі змінами в зборі даних
 // (аналітика, нові сторонні сервіси) — і дату PRIVACY_DATE теж.
-const PRIVACY_DATE = '12 грудня 2026';
+const PRIVACY_DATE = '19 грудня 2026';
 function renderPrivacy() {
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Конфіденційність — Жаба';
@@ -549,11 +552,12 @@ function renderPrivacy() {
       <div class="panel__head"><h2>Сторонні сервіси</h2></div>
       <p>Відкриваючи сайт, браузер звертається до кількох серверів. Кожен із них, як і будь-який сайт, бачить вашу IP-адресу та тип браузера:</p>
       ${li([
-        '<b>GitHub Pages</b> — хостинг сайту й даних про ціни (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
+        '<b>GitHub Pages</b> — хостинг сайту (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
+        '<b>Cloudflare</b> — сховище даних (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">політика Cloudflare</a>);',
         '<b>Google Fonts</b> — шрифти (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">політика Google</a>);',
-        '<b>сайти магазинів</b> — звідти завантажуються фото товарів;',
+        '<b>сайти магазинів</b> (АТБ, Сільпо) — звідти завантажуються фото товарів;',
         '<b>GoatCounter</b> — анонімна статистика (див. нижче);',
-        '<b>Cloudflare</b> — лише якщо ви надсилаєте відгук через кнопку «Написати нам»: там зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">політика Cloudflare</a>). Їх читає лише власник сайту.',
+        '<b>відгуки</b> — якщо ви надсилаєте відгук через кнопку «Написати нам», у Cloudflare зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали. Їх читає лише власник сайту.',
       ])}
       <p>Рекламних мереж і cookies для стеження на сайті немає.</p>
     </section>
@@ -673,7 +677,7 @@ function openFeedback() {
         message,
         page: location.hash.slice(0, 200) || '#/',
         city: (state.city?.name || '').slice(0, 60) || null,
-        site: MULTI_CHAIN ? 'test' : 'main',
+        site: TEST_COPY ? 'test' : 'main',
       });
       store.set('fbSent', String(Date.now()));
       store.set('fbName', name);
@@ -2729,17 +2733,17 @@ if (DEV) {
 .ts-dev__count[hidden] { display: none; }`;
   document.head.append(css);
   // Верхня смужка — панель розробника: перемикання між версіями сайту й вітальне вікно.
-  // Версії: основний сайт (лише АТБ) і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
-  const root = location.pathname.replace(MULTI_CHAIN ? /test\/.*$/ : /[^/]*$/, '');
+  // Версії: основний сайт (АТБ і Сільпо) і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
+  const root = location.pathname.replace(TEST_COPY ? /test\/.*$/ : /[^/]*$/, '');
   // Старий дизайн (classic) — резерв, є лише на локальному перегляді.
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const versions = [
-    ['АТБ', root, 'tsinnyk'],
-    ['АТБ · старий', root, 'classic'],
+    ['АТБ і Сільпо', root, 'tsinnyk'],
+    ['АТБ і Сільпо · старий', root, 'classic'],
     ['Усі мережі', `${root}test/`, 'tsinnyk'],
     ['Усі мережі · старий', `${root}test/`, 'classic'],
   ].map((v, i) => [...v, i]).filter((v) => local || v[2] !== 'classic');
-  const here = (MULTI_CHAIN ? 2 : 0) + (SKIN ? 0 : 1);
+  const here = (TEST_COPY ? 2 : 0) + (SKIN ? 0 : 1);
   const bar = document.createElement('div');
   bar.className = 'ts-dev';
   bar.innerHTML = `<span class="ts-dev__label">ПАНЕЛЬ</span>
@@ -3615,7 +3619,7 @@ const loadWeek = (date) => {
 
 // ТЕСТ: рівень цін у містах інших мереж — data/chains/<мережа>/levels.json. Сільпо — окремий знімок усіх його міст
 // (scraper/silpo-snapshot.js); решта — зі щоденних каталогів наших міст (scraper/chain-levels.js).
-const LEVEL_CHAINS = ['silpo', 'fora', 'metro', 'auchan', 'novus', 'tavriav'];
+const LEVEL_CHAINS = ['silpo', 'fora', 'metro', 'auchan', 'novus', 'tavriav'].filter((c) => CITY_CHAINS.includes(c));
 let chainLevels;
 const loadChainLevels = () =>
   !MULTI_CHAIN
@@ -4305,7 +4309,7 @@ function renderList() {
     const why = isBarcode(q)
       ? known
         ? `Штрихкод ${esc(q)} — «${esc(known)}», але ${MULTI_CHAIN ? `у мережах міста ${esc(state.city.name)}` : 'в АТБ'} такого товару не знайшлося.`
-        : `Штрихкоду ${esc(q)} немає в нашому покажчику. АТБ штрихкодів не публікує — товари АТБ знаходяться через такий самий товар інших мереж.`
+        : `Штрихкоду ${esc(q)} немає в нашому покажчику — це штрихкоди товарів ${TEST_COPY ? 'Сільпо та інших мереж' : 'Сільпо'}. АТБ штрихкодів не публікує: товар АТБ знаходимо за таким самим товаром ${TEST_COPY ? 'інших мереж' : 'Сільпо'}.`
       : filters.inflated
         ? 'Акцій із завищеною «ціною до знижки» тут поки не виявлено'
         : 'Спробуйте іншу назву або приберіть фільтри';
@@ -4472,7 +4476,7 @@ async function renderProduct(id, slug) {
           p._view
             ? `<p class="elsewhere-box">Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>.${state.byId.has(id) ? ` <a href="#/p/${id}">Показати для міста ${esc(state.city.name)}</a>` : ''}</p>`
             : p.from
-              ? `<p class="elsewhere-box">Цього товару немає в магазині АТБ у місті ${esc(state.city.name)}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, де він є.</p>`
+              ? `<p class="elsewhere-box">Цього товару немає в магазині ${esc(CHAINS[chainOf(p)] || 'АТБ')} у місті ${esc(state.city.name)}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, де він є.</p>`
               : p.out
                 ? `<p class="elsewhere-box"><b>Немає в наявності</b> в магазині ${esc(CHAINS[chainOf(p)] || 'АТБ')} у місті ${esc(state.city.name)}${/^\d{4}-\d\d-\d\d$/.test(p.out) ? ` з ${fmtDate(parseDate(p.out), false)}` : ''}. Ціна — остання, яку показує магазин.</p>`
                 : chainOf(p) === 'thrash'
@@ -4519,7 +4523,7 @@ async function renderProduct(id, slug) {
   // Користувач побачив поточну ціну — знижка «з обраного» для цього товару вже не нова.
   if (!p._view && isFav(id) && favDrop(p, favs[id])) markSeen([id]);
 
-  const hist = await loadHistory(id, p.from, chainOf(p));
+  const hist = withMulti(await loadHistory(id, p.from, chainOf(p)), p);
   if (seq !== productSeq || !$('#chart')) return;
   const cur = segments(hist, Infinity).at(-1);
   if (p.oldPrice && cur?.inflated) {
@@ -5311,22 +5315,34 @@ const realDiscount = (price, ref) =>
     ? `Реальна знижка — <b>${pct(price, ref) || '<1'}%</b>`
     : `Насправді це <b>подорожчання на ${-pct(price, ref) || '<1'}%</b>`;
 
+// Ціна «від N шт» в історію пишеться з 19.12.2026 (h[5] = [N, ціна за штуку]). Поки її там немає, а в товару вона є
+// (p.multi — з останнього збору), додаємо її до останнього запису на дату збору — щоб на графіку була бодай сьогоднішня.
+function withMulti(hist, p) {
+  const last = hist.at(-1);
+  if (!last || last[5] || last[1] == null || !p.multi || p.unit === 'кг' || !(p.multi[1] < last[1])) return hist;
+  const d = [last[0], state.meta.updated].sort().at(-1);
+  const e = [d, last[1], last[2] ?? null, last[3] ?? 0, last[4] ?? null, p.multi];
+  return d === last[0] ? [...hist.slice(0, -1), e] : [...hist, e];
+}
+
 // Перетворює точки змін у відрізки в межах періоду.
 // ref — звичайна ціна, що діяла перед акцією (для перевірки «ціни до знижки»).
-function segments(hist, days) {
+// multi — [N, ціна за штуку] при купівлі від N шт (для вагових товарів — ні).
+function segments(hist, days, unit) {
   // Кінець — останній збір (каталог іншої мережі може бути зібраний пізніше за АТБ).
   const end = Math.max(parseDate(state.meta.updated), hist.length ? parseDate(hist.at(-1)[0]) : 0) + DAY;
   const start = Number.isFinite(days) ? end - days * DAY : -Infinity;
   const segs = [];
   let regular = null;
-  // [дата, ціна, стара, _, ціна_з_карткою]; [дата, null] — ціна невідома (розрив на графіку).
-  hist.forEach(([d, price, old, , card], i) => {
+  // [дата, ціна, стара, _, ціна_з_карткою, [N, ціна від N шт]]; [дата, null] — ціна невідома (розрив на графіку).
+  hist.forEach(([d, price, old, , card, multi], i) => {
     const from = parseDate(d);
     const to = i + 1 < hist.length ? parseDate(hist[i + 1][0]) : end;
     if (price != null && !old) regular = price;
     if (price == null || to <= start) return;
     const ref = old ? regular : null;
-    segs.push({ from: Math.max(from, start), to, price, old: old ?? null, ref, inflated: isInflated(old, ref), card: card ?? null });
+    segs.push({ from: Math.max(from, start), to, price, old: old ?? null, ref, inflated: isInflated(old, ref), card: card ?? null,
+      multi: multi && unit !== 'кг' && multi[1] < price ? multi : null });
   });
   return segs;
 }
@@ -5338,7 +5354,7 @@ function niceStep(range) {
 }
 
 function renderChart(el, hist, days, unit) {
-  const segs = segments(hist, days);
+  const segs = segments(hist, days, unit);
   if (!segs.length) {
     el.innerHTML = '<p class="note">Немає даних за цей період.</p>';
     return;
@@ -5348,7 +5364,7 @@ function renderChart(el, hist, days, unit) {
   const m = { l: 46, r: 12, t: 12, b: 26 };
   const x0 = segs[0].from;
   const x1 = segs.at(-1).to;
-  const values = segs.flatMap((s) => [s.price, s.old, s.card, s.inflated ? s.ref : null]).filter((v) => v != null);
+  const values = segs.flatMap((s) => [s.price, s.old, s.card, s.multi?.[1], s.inflated ? s.ref : null]).filter((v) => v != null);
   let lo = Math.min(...values);
   let hi = Math.max(...values);
   if (hi - lo < hi * 0.04) {
@@ -5379,6 +5395,7 @@ function renderChart(el, hist, days, unit) {
   // Ступінчаста лінія; розрив, якщо товар зникав з каталогу.
   let path = '';
   let cardPath = ''; // ціна при оплаті карткою АТБ
+  let multiPath = ''; // ціна за штуку при купівлі від N шт
   let area = '';
   let bands = '';
   let oldPath = ''; // «ціна до знижки» під час акцій
@@ -5388,6 +5405,7 @@ function renderChart(el, hist, days, unit) {
   segs.forEach((s, i) => {
     const p = segs[i - 1];
     if (s.card) cardPath += `${p?.card && p.to === s.from ? `V${Y(s.card)}` : `M${X(s.from)},${Y(s.card)}`}H${X(s.to)}`;
+    if (s.multi) multiPath += `${p?.multi && p.to === s.from ? `V${Y(s.multi[1])}` : `M${X(s.from)},${Y(s.multi[1])}`}H${X(s.to)}`;
     path += p && p.to === s.from ? `V${Y(s.price)}H${X(s.to)}` : `M${X(s.from)},${Y(s.price)}H${X(s.to)}`;
     area += `M${X(s.from)},${Y(lo)}V${Y(s.price)}H${X(s.to)}V${Y(lo)}Z`;
     if (!s.old) return;
@@ -5415,6 +5433,7 @@ function renderChart(el, hist, days, unit) {
       <path class="line" d="${path}"/>
       <path class="sale-line" d="${salePath}"/>
       <path class="card-line" d="${cardPath}"/>
+      <path class="multi-line" d="${multiPath}"/>
       <path class="old-line" d="${oldPath}"/>
       <path class="ref-line" d="${refPath}"/>
       <path class="old-line old-line--inflated" d="${inflPath}"/>
@@ -5426,6 +5445,7 @@ function renderChart(el, hist, days, unit) {
     <div class="legend">
       <span><i style="background:var(--chart-line)"></i>Ціна, грн/${esc(unit)}</span>
       ${cardPath ? `<span>${swatch('card-line')}З карткою АТБ</span>` : ''}
+      ${multiPath ? `<span>${swatch('multi-line')}За штуку від ${[...new Set(segs.filter((s) => s.multi).map((s) => s.multi[0]))].join(' / ')} шт</span>` : ''}
       ${hasSale ? '<span><i class="sale-swatch"></i>Акція</span>' : ''}
       ${oldPath ? `<span>${swatch('old-line')}Ціна до знижки</span>` : ''}
       ${hasInflated ? `<span>${swatch('old-line old-line--inflated')}⚠ Завищена ціна до знижки</span><span>${swatch('ref-line')}Ціна перед акцією</span>` : ''}
@@ -5458,6 +5478,7 @@ function renderChart(el, hist, days, unit) {
     let html = `${fmtDate(day)}<br><b>${fmtPrice(s.price)} грн</b>`;
     if (s.old) html += ` <span class="old">${fmtPrice(s.old)}</span> акція −${pct(s.price, s.old)}%`;
     if (s.card) html += `<br><span class="tip__card">з карткою АТБ ${fmtPrice(s.card)} грн</span>`;
+    if (s.multi) html += `<br><span class="tip__multi">від ${s.multi[0]} шт — ${fmtPrice(s.multi[1])} грн за штуку</span>`;
     if (s.inflated) {
       html += `<br><span class="warn">⚠ Перед акцією було ${fmtPrice(s.ref)} грн</span><br>${realDiscount(s.price, s.ref)}`;
     }
@@ -5472,7 +5493,7 @@ function renderChart(el, hist, days, unit) {
 }
 
 function renderStats(el, hist, days, unit) {
-  const segs = segments(hist, days);
+  const segs = segments(hist, days, unit);
   if (!segs.length) {
     el.innerHTML = '';
     return;
@@ -5488,14 +5509,15 @@ function renderStats(el, hist, days, unit) {
   const max = Math.max(...prices);
   const first = parseDate(hist[0][0]);
   const hasCard = hist.some((h) => h[4]);
+  const hasMulti = unit !== 'кг' && hist.some((h) => h[5]);
   const rows = hist
     .slice()
     .reverse()
     .map(
-      ([d, p, o, , card]) =>
+      ([d, p, o, , card, multi]) =>
         `<tr><td>${fmtDate(parseDate(d))}</td><td>${p == null ? 'ціна невідома' : fmtPrice(p)}</td><td>${o ? fmtPrice(o) : ''}</td>${
           hasCard ? `<td>${card ? fmtPrice(card) : ''}</td>` : ''
-        }</tr>`,
+        }${hasMulti ? `<td>${multi ? `${fmtPrice(multi[1])} <span class="note">від ${multi[0]} шт</span>` : ''}</td>` : ''}</tr>`,
     )
     .join('');
   el.innerHTML = `<div class="stats">
@@ -5505,7 +5527,7 @@ function renderStats(el, hist, days, unit) {
       <div class="stat"><div class="stat__k">Відстежується з</div><div class="stat__v">${fmtDate(first)}</div></div>
     </div>
     <details class="table"><summary>Таблиця змін ціни (${hist.length})</summary>
-      <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Ціна, грн/${esc(unit)}</th><th>Ціна до знижки</th>${hasCard ? "<th>З карткою АТБ</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Дата</th><th>Ціна, грн/${esc(unit)}</th><th>Ціна до знижки</th>${hasCard ? "<th>З карткою АТБ</th>" : ""}${hasMulti ? '<th>За штуку від N шт</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
     </details>`;
 }
 
@@ -5654,7 +5676,7 @@ function skinWelcome() {
             <div class="ts-welcome__brand">${FROG_SVG}<b>Жаба</b></div>
             <div class="ts-welcome__row"><span>щоб жаба не душила</span><i aria-hidden="true"></i></div>
           </div>
-          <h2 id="welcomeTitle">Стежимо за цінами${MULTI_CHAIN ? ' в усіх мережах' : ' в АТБ'} і перевіряємо, чи чесні акції</h2>
+          <h2 id="welcomeTitle">Стежимо за цінами${TEST_COPY ? ' в усіх мережах' : ' в АТБ і Сільпо'} і перевіряємо, чи чесні акції</h2>
           <div class="ts-welcome__proto">
             <div class="ts-welcome__step">ЩО ВМІЄ ЖАБА</div>
             <ol>${TS_WELCOME_FEATURES.map(([t, d], i) => `<li><i>${String(i + 1).padStart(2, '0')}</i><span><b>${t}</b>${d}</span></li>`).join('')}</ol>
@@ -5691,7 +5713,7 @@ function openWelcome() {
       <div class="welcome__hero">
         <img src="icon.svg" alt="" width="64" height="64">
         <h2 id="welcomeTitle">Жаба — трекер цін у супермаркетах</h2>
-        <p>Щоб жаба не душила: стежте за цінами${MULTI_CHAIN ? ' в АТБ, Сільпо, Форі та інших мережах' : ' в АТБ'}, перевіряйте, чи чесні акції, і купуйте вигідно.</p>
+        <p>Щоб жаба не душила: стежте за цінами${TEST_COPY ? ' в АТБ, Сільпо, Форі та інших мережах' : ' в АТБ і Сільпо'}, перевіряйте, чи чесні акції, і купуйте вигідно.</p>
       </div>
       <ul class="welcome__features">${WELCOME_FEATURES.map(([icon, t, d]) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${t}</b>${d}</span></li>`).join('')}</ul>
       <div class="welcome__place">
