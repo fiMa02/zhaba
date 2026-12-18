@@ -5,10 +5,14 @@
 // Міняємо адресу на сайтову /#/p/<id> без переходу (history.replaceState, не переадресація — для Google сторінка лишається
 // сама собою), і app.js показує повноцінну сторінку товару. Так само відкриваються посилання «Поділитися» (/p/<id>/?go).
 // Каталог (/catalog/, /catalog/<розділ>/) — так само: адреса /#/all, а розділ app.js бере з data-group у тексті сторінки.
+// Статистика (/stats/…) — адреса /#/stats, новорічний кошик (/novorichnyi-koshyk/…) — /#/list (він у списку покупок);
+// місто app.js бере з data-city.
 (function () {
   var m = location.pathname.match(/^\/p\/(\d+)\/?$/);
   if (m) history.replaceState(null, '', '/#/p/' + m[1]);
   else if (/^\/catalog(\/[\w-]+)?\/?$/.test(location.pathname)) history.replaceState(null, '', '/#/all');
+  else if (/^\/stats(\/[\w-]+)?\/?$/.test(location.pathname)) history.replaceState(null, '', '/#/stats');
+  else if (/^\/novorichnyi-koshyk(\/[\w-]+)?\/?$/.test(location.pathname)) history.replaceState(null, '', '/#/list');
 })();
 
 // Фіксований масштаб: iOS Safari ігнорує user-scalable=no, тож щипок гасимо вручну.

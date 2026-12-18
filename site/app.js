@@ -6,6 +6,10 @@ const $ = (sel) => document.querySelector(sel);
 // Сортування живе над сіткою результатів (рядок «Знайдено»), тож з DOM воно то зникає, то повертається — тримаємо посилання.
 const sortEl = document.getElementById('sort');
 const app = $('#app');
+// Сторінки для пошуковиків (/stats/<місто>/, /novorichnyi-koshyk/<місто>/, .github/seo/build.mjs): місто сторінки
+// й чи прокрутити до новорічного кошика (data-scroll="ny"); адресу на #/stats чи #/list уже змінив boot.js.
+const seoCity = app.querySelector('.seo[data-city]')?.dataset.city;
+let seoScroll = app.querySelector('.seo[data-scroll]')?.dataset.scroll;
 const state = { cities: [], chainCities: {}, chain: 'atb', city: null, chains: ['atb'], thrash: [], all: [], products: [], byId: new Map(), meta: null, shown: PAGE, shards: new Map() };
 
 const fmtPrice = (v) => v.toFixed(2).replace('.', ',');
@@ -310,7 +314,9 @@ async function loadCities() {
     });
   }
   const saved = store.get('city');
-  const city = state.cities.find((c) => c.slug === saved) || state.cities.find((c) => c.slug === 'kyiv') || state.cities[0];
+  // Сторінка статистики чи новорічного кошика для пошуковиків (/stats/<місто>/, /novorichnyi-koshyk/<місто>/):
+  // поки людина не вибрала свого міста, показуємо місто сторінки (не запам'ятовуючи його).
+  const city = state.cities.find((c) => c.slug === saved) || state.cities.find((c) => c.slug === seoCity) || state.cities.find((c) => c.slug === 'kyiv') || state.cities[0];
   const chain = store.get('chain');
   state.chain = chainsIn(city.slug).includes(chain) ? chain : 'atb';
   state.city = chainCities().find((c) => c.slug === city.slug);
@@ -2088,6 +2094,10 @@ async function renderNewYear() {
     ${miss.length ? `<p class="note">Немає в жодній мережі міста: ${esc(miss.join(', '))}.</p>` : ''}
     <div class="cart-actions"><button type="button" class="btn ny__add" data-ny-add="${nyPick}">${BAG}Додати в список покупок</button></div>
     <p class="note">Штучні товари рахуємо цілими упаковками (скільки треба), вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
+  if (seoScroll === 'ny') {
+    seoScroll = null;
+    el.scrollIntoView();
+  }
 }
 // Позиція кошика x (рядок мережі) для def: ваговий товар (купуємо на вагу) чи штучний (цілі упаковки).
 // Старі файли статистики ще без прапорця — тоді дивимось на сам товар, якщо його каталог завантажено.
