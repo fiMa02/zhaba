@@ -264,9 +264,11 @@ const pLink = (id, text) => (built.has(id) ? `<a href="/p/${id}/">${text}</a>` :
 const inCity = (slug) => (slug === 'kyiv' ? 'у Києві' : `у місті ${cityName[slug]}`);
 // Новорічний кошик АТБ у місті — та сама арифметика, що в app.js (renderNewYear): вагові — за потрібну вагу,
 // штучні — цілими упаковками (недобір до 15% упаковки не докуповуємо).
-function nyBasket(st) {
+// tier — варіант кошика (scraper/stats.js): cheap — найдешевші товари, mid — типові (посередині за ціною), top — дорогі.
+function nyBasket(st, tier) {
   const b = st?.basket;
-  const ch = b?.chains?.atb;
+  const atb = b?.chains?.atb;
+  const ch = tier === 'cheap' ? atb : atb?.[tier] || atb;
   if (!ch) return null;
   const defs = b.items;
   const rows = defs.map((d, k) => {
@@ -274,7 +276,7 @@ function nyBasket(st) {
     if (!x || x[6] || !x[1]) return { def: d, miss: true };
     const weighed = x[8] != null ? x[8] === 1 : x[4] === 1 && d[2] === 'кг';
     const packs = weighed ? 0 : Math.max(1, Math.ceil(d[3] / x[4] - 0.15));
-    return { def: d, id: x[1], name: x[2], packs, tag: x[7], unitPrice: x[5], cost: weighed ? x[5] * d[3] : packs * x[3] };
+    return { def: d, id: x[1], name: x[2], packs, weighed, size: x[4], price: x[3], tag: x[7], unitPrice: x[5], cost: weighed ? x[5] * d[3] : packs * x[3] };
   });
   const have = rows.filter((r) => !r.miss);
   if (have.length < defs.length / 2) return null;
@@ -286,13 +288,39 @@ function nyBasket(st) {
       return a + (r && !r.miss ? r.unitPrice * q : 0);
     }, 0),
     parts.map(([key]) => byKey.get(key)).filter((r) => r?.miss).map((r) => r.def[1]),
+    parts.map(([key, q]) => [byKey.get(key), q]).filter(([r]) => r),
   ]);
   const hist = (b.dates || []).map((dt, i) => [dt, ch.total?.[i]]).filter((h) => h[1] != null);
   return { rows, have, dishes, total: have.reduce((a, r) => a + r.cost, 0), hist, date: st.date };
 }
+// Докладно сторінка показує середній варіант; tiers — усі три (для порівняння).
+function nyAll(st) {
+  const mid = nyBasket(st, 'mid');
+  if (mid) mid.tiers = { cheap: nyBasket(st, 'cheap'), mid, top: nyBasket(st, 'top') };
+  return mid;
+}
+const TIER_NAMES = [['cheap', 'Найдешевший'], ['mid', 'Середній'], ['top', 'Найдорожчий']];
+const num = (v) => String(+v.toFixed(2)).replace('.', ',');
+// Як порахована позиція (як nyCalc в app.js): вагові — «1,9 кг × 9,99 грн/кг», штучні — упаковки.
+const nyCalc = (r) =>
+  r.weighed
+    ? `${num(r.def[3])} ${r.def[2]} × ${grn(r.unitPrice)}/${r.def[2]}`
+    : `треба ${num(r.def[3])} ${r.def[2]}: ${r.packs} уп. по ${num(r.size)} ${r.def[2]} × ${grn(r.price)}`;
+// Три варіанти поруч: сума кожного й таблиця «позиція — товар і ціна в кожному варіанті».
+function nyTiers(ny) {
+  const t = ny.tiers;
+  const list = TIER_NAMES.filter(([k]) => t[k]);
+  if (list.length < 2) return '';
+  const cell = (r) => (!r || r.miss ? '<td>—</td>' : `<td><b>${grn(r.cost)}</b><br><small>${r.packs > 1 ? `${r.packs} × ` : ''}${pLink(r.id, esc(r.name))}</small></td>`);
+  return `<section class="seo-sec"><h2>Три варіанти кошика</h2><ul class="seo-cities">${list.map(([k, n]) => `<li><span>${n}</span><b>${grnR(t[k].total)}</b></li>`).join('')}</ul>
+<div class="seo-scroll"><table class="seo-table"><thead><tr><th>Позиція</th>${list.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>${ny.rows
+    .map((r, k) => `<tr><th>${esc(r.def[1])} <small>${num(r.def[3])} ${r.def[2]}</small></th>${list.map(([key]) => cell(t[key].rows[k])).join('')}</tr>`)
+    .join('')}</tbody></table></div></section>
+<h2>Середній варіант докладно</h2>`;
+}
 const nyYear = (d) => (+d.slice(5, 7) >= 7 ? +d.slice(0, 4) + 1 : +d.slice(0, 4));
 const stats = cities.map((c) => ({ c, st: read(`stats/${c.slug}.json`, null) })).filter((x) => x.st);
-const baskets = stats.map(({ c, st }) => ({ c, ny: nyBasket(st) })).filter((x) => x.ny);
+const baskets = stats.map(({ c, st }) => ({ c, ny: nyAll(st) })).filter((x) => x.ny);
 for (const d of ['stats', 'novorichnyi-koshyk']) fs.rmSync(path.join(SITE, d), { recursive: true, force: true });
 
 function nyBody(c, ny) {
@@ -307,7 +335,7 @@ function nyBody(c, ny) {
     .map((r) =>
       r.miss
         ? `<li><span>${esc(r.def[1])}</span><span class="note">немає в АТБ міста</span></li>`
-        : `<li><span>${esc(r.def[1])}: ${pLink(r.id, `${r.packs > 1 ? `${r.packs} × ` : ''}${esc(r.name)}`)}${r.tag === 'card' ? ' <small>з карткою</small>' : ''}</span><b>${grnR(r.cost)}</b></li>`,
+        : `<li><span>${esc(r.def[1])}: ${pLink(r.id, `${r.packs > 1 ? `${r.packs} × ` : ''}${esc(r.name)}`)}${r.tag === 'card' ? ' <small>з карткою</small>' : ''}<br><small>${nyCalc(r)}</small></span><b>${grn(r.cost)}</b></li>`,
     )
     .join('');
   const miss = ny.rows.filter((r) => r.miss).map((r) => r.def[1]);
@@ -315,10 +343,14 @@ function nyBody(c, ny) {
   return `<div class="seo" data-city="${c.slug}" data-scroll="ny">
 <nav class="seo-crumbs"><a href="/novorichnyi-koshyk/">Новорічний кошик</a> › <a href="/stats/${c.slug}/">Статистика ${esc(c.name)}</a></nav>
 <h1>Новорічний кошик ${year} ${where}</h1>
-<p class="seo-price">${grnR(ny.total)} <small>продукти на новорічний стіл для 4 людей в АТБ ${where}</small></p>
-<p>Для основних страв новорічного столу — найдешевший відповідний товар АТБ ${where}, з акціями й ціною з карткою АТБ.${trend} Ціни за ${fmtDate(ny.date)}.</p>
+<p class="seo-price">${grnR(ny.total)} <small>продукти на новорічний стіл для 4 людей в АТБ ${where} — середній варіант</small></p>
+<p>Для основних страв новорічного столу — три варіанти: з найдешевших товарів АТБ ${where}, з типових (посередині за ціною серед відповідних товарів) і з дорогих (дорожчих за більшість; у ньому й справжня червона ікра, в інших — імітована). Ціни з акціями й з карткою АТБ.${trend} Ціни за ${fmtDate(ny.date)}.</p>
+${nyTiers(ny)}
 ${spark ? `<section class="seo-sec"><h2>Як змінювалась вартість кошика</h2>${spark.replace('class="spark"', 'class="seo-spark"')}</section>` : ''}
-${ny.dishes.length ? `<section class="seo-sec"><h2>Скільки коштують страви</h2><ul class="seo-cities">${ny.dishes.map(([n, v, miss]) => `<li><span>${esc(n)}${miss.length ? ` <small>без: ${esc(miss.join(', ').toLowerCase())}</small>` : ''}</span><b>${grnR(v)}</b></li>`).join('')}</ul></section>` : ''}
+${ny.dishes.length ? `<section class="seo-sec"><h2>Скільки коштують страви</h2><ul class="seo-cities">${ny.dishes.map(([n, v, miss]) => `<li><span>${esc(n)}${miss.length ? ` <small>без: ${esc(miss.join(', ').toLowerCase())}</small>` : ''}</span><b>${grnR(v)}</b></li>`).join('')}</ul></section>
+${ny.dishes.map(([n, v, , parts]) => `<section class="seo-sec"><h3>${esc(n)} — ${grnR(v)}</h3><ul class="seo-cities">${parts
+        .map(([r, q]) => `<li><span>${esc(r.def[1])} — ${num(q)} ${r.def[2]}${r.miss ? '' : ` <small>× ${grn(r.unitPrice)}/${r.def[2]}</small>`}</span><b>${r.miss ? 'немає в АТБ' : grn(r.unitPrice * q)}</b></li>`)
+        .join('')}</ul></section>`).join('')}` : ''}
 <section class="seo-sec"><h2>Що купити в АТБ</h2><ul class="seo-cities">${items}</ul>${miss.length ? `<p class="note">Немає в АТБ міста: ${esc(miss.join(', '))} — у суму не входить.</p>` : ''}</section>
 <p class="note">Штучні товари рахуємо цілими упаковками, вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву.</p>
 ${ny.have.some((r) => catalog[r.id]?.group === 'Алкоголь') ? `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>` : ''}

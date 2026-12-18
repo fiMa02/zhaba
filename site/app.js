@@ -1992,11 +1992,17 @@ function renderCart() {
 }
 
 // ---------- Новорічний кошик у списку покупок ----------
-// Набір продуктів до новорічного столу (data/stats/<місто>.json, scraper/stats.js): у кожній позиції — найдешевший
+// Набір продуктів до новорічного столу (data/stats/<місто>.json, scraper/stats.js) у трьох варіантах (NY_TIERS): у кожній
+// позиції — найдешевший, середній чи найдорожчий
 // відповідний товар кожної мережі міста. Варіанти: усе в одній мережі, у двох або в усіх — що де купити й скільки
 // це заощадить; вибраний варіант додається в список покупок.
 const NY_SLOT = '<section class="panel ny" id="ny"></section>';
 let nyPick = 0; // вибраний варіант (індекс)
+// Варіант кошика (scraper/stats.js): найдешевші товари, типові (посередині за ціною) чи дорогі (і справжня ікра).
+const NY_TIERS = [['cheap', 'Найдешевший'], ['mid', 'Середній'], ['top', 'Найдорожчий']];
+let nyTier = 'mid';
+// Позиції мережі ch у варіанті tier (старі файли статистики — лише найдешевший).
+const nyItems = (st, ch, tier) => ((tier !== 'cheap' && st.basket.chains[ch][tier]) || st.basket.chains[ch]).items;
 let nyPlans = null;
 async function renderNewYear() {
   const el = $('#ny');
@@ -2008,10 +2014,98 @@ async function renderNewYear() {
   const chains = Object.keys(st.basket.chains).filter((ch) => (MULTI_CHAIN ? own(ch) : ch === 'atb'));
   if (!chains.length) return el.remove();
   const defs = st.basket.items;
-  // cost[ch][k] — скільки заплатимо за позицію k у мережі ch: вагові — за потрібну вагу, штучні — за цілі упаковки
-  // (Infinity, якщо такого товару в мережі немає).
+  const hasTiers = chains.every((ch) => st.basket.chains[ch].mid);
+  const tier = hasTiers ? nyTier : 'cheap';
+  const { cost, plans } = nyBuild(st, chains, tier);
+  nyPlans = plans;
+  nyPlans.tier = tier;
+  const tierTabs = hasTiers
+    ? `<div class="seg ny__tabs ny__tiers" role="tablist">${NY_TIERS.map(
+        ([t, label]) => `<button type="button" data-ny-tier="${t}" aria-pressed="${t === tier}">${label}<small>${grn(nyBuild(st, chains, t).plans[0].total)}</small></button>`,
+      ).join('')}</div>`
+    : '';
+  if (nyPick >= plans.length) nyPick = 0;
+  const base = plans[0];
+  const tabs =
+    plans.length > 1
+      ? `<div class="seg ny__tabs" role="tablist">${plans
+          .map(
+            (p, i) => `<button type="button" data-ny="${i}" aria-pressed="${i === nyPick}">${p.label}<small>${grn(p.total)}${
+              i && base.total - p.total >= 1 && p.covered >= base.covered ? ` · −${grn(base.total - p.total)}` : ''
+            }</small></button>`,
+          )
+          .join('')}</div>`
+      : '';
+  const p = plans[nyPick];
+  const items = (ch) => nyItems(st, ch, tier);
+  const groups = p.used
+    .map((ch) => {
+      const ks = defs.map((_, k) => k).filter((k) => p.pick[k] === ch);
+      const sum = ks.reduce((a, k) => a + cost[ch][k], 0);
+      return `<div class="ny__group">
+        <div class="ny__ghead"><span class="chain chain--${ch}">${esc(CHAINS[ch])}</span><span class="note">${ks.length} ${plural(ks.length, 'позиція', 'позиції', 'позицій')}</span><b>${grn(sum)}</b></div>
+        <ul class="ny__list">${ks
+          .map((k) => {
+            const x = items(ch)[k];
+            const [, id, name, , , , , tag] = x;
+            const n = nyWeighed(x, defs[k]) ? 0 : nyPacks(x, defs[k]);
+            const badge = tag === 'card' ? '<small class="ny__tag ny__tag--card">з карткою</small>' : tag ? `<small class="ny__tag">від ${tag} шт</small>` : '';
+            return `<li><span>${esc(defs[k][1])}</span><span class="ny__what"><a href="#/p/${id}">${n > 1 ? `${n} × ` : ''}${esc(name)}</a><small>${nyCalc(x, defs[k])}</small></span><b>${grn(cost[ch][k])}${badge}</b></li>`;
+          })
+          .join('')}</ul>
+      </div>`;
+    })
+    .join('');
+  const miss = defs.filter((_, k) => !p.pick[k]).map((d) => d[1]);
+  // Страви: скільки коштує кожна у вибраному варіанті (інгредієнти — за ціною за одиницю там, де їх купуємо).
+  const keyIdx = new Map(defs.map((d, k) => [d[0], k]));
+  // Кожна страва розгортається: складові, скільки їх іде в страву, ціна за кг (л, шт) і скільки це коштує.
+  const dishes = (st.basket.dishes || [])
+    .map(([name, parts]) => {
+      let sum = 0;
+      const rows = parts
+        .map(([key, q]) => {
+          const k = keyIdx.get(key);
+          const d = defs[k];
+          if (!d) return '';
+          const ch = p.pick[k];
+          if (!ch) return `<li><span>${esc(d[1])}</span><small>${nyNum(q)} ${d[2]}</small><b class="note">немає</b></li>`;
+          const x = items(ch)[k];
+          sum += x[5] * q;
+          return `<li><span>${esc(d[1])}${p.used.length > 1 ? ` <span class="chain chain--${ch}">${esc(CHAINS[ch])}</span>` : ''}</span><small>${nyNum(q)} ${d[2]} × ${fmtPrice(x[5])} грн/${d[2]}</small><b>${fmtPrice(x[5] * q)} грн</b></li>`;
+        })
+        .join('');
+      return `<details class="ny__dish"><summary><span>${esc(name)}</span><b>${grn(sum)}</b></summary><ul class="ny__parts">${rows}</ul></details>`;
+    })
+    .join('');
+  const save = base.total - p.total;
+  const lead =
+    nyPick === 0
+      ? plans.length > 1
+        ? `Найдешевше все в одному магазині — у ${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
+        : `${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
+      : `${p.used.map((ch) => esc(CHAINS[ch])).join(' + ')}: <b>${grn(p.total)}</b>${save >= 1 ? ` — на <b>${grn(save)}</b> (${Math.round((save / base.total) * 100)}%) дешевше, ніж усе в ${esc(CHAINS[base.used[0]])}` : ''}.`;
+  el.innerHTML = `<div class="panel__head"><h2>🎄 Новорічний кошик</h2></div>
+    <p class="note">Продукти для основних страв новорічного столу на 4 людини: у кожній позиції — ${tier === 'cheap' ? 'найдешевший відповідний товар' : tier === 'mid' ? 'типовий товар (посередині за ціною серед відповідних)' : 'дорогий товар (дорожчий за більшість відповідних; ікра — справжня)'} мережі в місті ${esc(state.city.name)}, з акціями${MULTI_CHAIN ? ', ціною з карткою АТБ і ціною «від 2–3 шт», якщо стільки й треба' : ' і ціною з карткою АТБ'}.${plans.length > 1 ? ' Можна купити все в одному магазині або розділити між мережами — так дешевше.' : ''}</p>
+    ${tierTabs}
+    ${tabs}
+    <p class="compare__summary">${lead}</p>
+    ${dishes ? `<h3 class="ny__h">Страви <small class="note">— натисніть, щоб побачити складові</small></h3><div class="ny__dishes">${dishes}</div><h3 class="ny__h">Що де купити</h3>` : ''}
+    <div class="ny__groups">${groups}</div>
+    ${miss.length ? `<p class="note">Немає в жодній мережі міста: ${esc(miss.join(', '))}.</p>` : ''}
+    <div class="cart-actions"><button type="button" class="btn ny__add" data-ny-add="${nyPick}">${BAG}Додати в список покупок</button></div>
+    <p class="note">Штучні товари рахуємо цілими упаковками (скільки треба), вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
+  if (seoScroll === 'ny') {
+    seoScroll = null;
+    el.scrollIntoView();
+  }
+}
+// Скільки коштує кожна позиція в кожній мережі (cost[ch][k]: вагові — за потрібну вагу, штучні — за цілі упаковки,
+// Infinity — немає) і плани покупки (одна мережа, дві, усі) для варіанта кошика tier.
+function nyBuild(st, chains, tier) {
+  const defs = st.basket.items;
   const cost = Object.fromEntries(
-    chains.map((ch) => [ch, st.basket.chains[ch].items.map((x, k) => (x[6] || !x[1] ? Infinity : nyWeighed(x, defs[k]) ? x[5] * defs[k][3] : nyPacks(x, defs[k]) * x[3]))]),
+    chains.map((ch) => [ch, nyItems(st, ch, tier).map((x, k) => (x[6] || !x[1] ? Infinity : nyWeighed(x, defs[k]) ? x[5] * defs[k][3] : nyPacks(x, defs[k]) * x[3]))]),
   );
   // План для набору мереж: кожну позицію — там, де вона найдешевша.
   const plan = (set) => {
@@ -2032,72 +2126,7 @@ async function renderNewYear() {
   if (chains.length > 1) plans.push({ label: chains.length > 2 ? 'Усі мережі' : 'Дві мережі', ...plan(chains) });
   // Мережі, що в плані нічого не дають, прибираємо (план «усі» може обійтися меншою кількістю).
   for (const p of plans) p.used = [...new Set(p.pick.filter(Boolean))];
-  nyPlans = plans;
-  if (nyPick >= plans.length) nyPick = 0;
-  const base = plans[0];
-  const tabs =
-    plans.length > 1
-      ? `<div class="seg ny__tabs" role="tablist">${plans
-          .map(
-            (p, i) => `<button type="button" data-ny="${i}" aria-pressed="${i === nyPick}">${p.label}<small>${grn(p.total)}${
-              i && base.total - p.total >= 1 && p.covered >= base.covered ? ` · −${grn(base.total - p.total)}` : ''
-            }</small></button>`,
-          )
-          .join('')}</div>`
-      : '';
-  const p = plans[nyPick];
-  const groups = p.used
-    .map((ch) => {
-      const ks = defs.map((_, k) => k).filter((k) => p.pick[k] === ch);
-      const sum = ks.reduce((a, k) => a + cost[ch][k], 0);
-      return `<div class="ny__group">
-        <div class="ny__ghead"><span class="chain chain--${ch}">${esc(CHAINS[ch])}</span><span class="note">${ks.length} ${plural(ks.length, 'позиція', 'позиції', 'позицій')}</span><b>${grn(sum)}</b></div>
-        <ul class="ny__list">${ks
-          .map((k) => {
-            const x = st.basket.chains[ch].items[k];
-            const [, id, name, , , , , tag] = x;
-            const n = nyWeighed(x, defs[k]) ? 0 : nyPacks(x, defs[k]);
-            const badge = tag === 'card' ? '<small class="ny__tag ny__tag--card">з карткою</small>' : tag ? `<small class="ny__tag">від ${tag} шт</small>` : '';
-            return `<li><span>${esc(defs[k][1])}</span><a href="#/p/${id}">${n > 1 ? `${n} × ` : ''}${esc(name)}</a><b>${grn(cost[ch][k])}${badge}</b></li>`;
-          })
-          .join('')}</ul>
-      </div>`;
-    })
-    .join('');
-  const miss = defs.filter((_, k) => !p.pick[k]).map((d) => d[1]);
-  // Страви: скільки коштує кожна у вибраному варіанті (інгредієнти — за ціною за одиницю там, де їх купуємо).
-  const keyIdx = new Map(defs.map((d, k) => [d[0], k]));
-  const dishes = (st.basket.dishes || [])
-    .map(([name, parts]) => {
-      const sum = parts.reduce((a, [key, q]) => {
-        const k = keyIdx.get(key);
-        const ch = p.pick[k];
-        return a + (ch ? st.basket.chains[ch].items[k][5] * q : 0);
-      }, 0);
-      const what = parts.map(([key]) => defs[keyIdx.get(key)]?.[1]).filter(Boolean).join(', ');
-      return `<div class="ny__dish" title="${esc(what)}"><span>${esc(name)}</span><b>${grn(sum)}</b></div>`;
-    })
-    .join('');
-  const save = base.total - p.total;
-  const lead =
-    nyPick === 0
-      ? plans.length > 1
-        ? `Найдешевше все в одному магазині — у ${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
-        : `${esc(CHAINS[p.used[0]])}: <b>${grn(p.total)}</b>.`
-      : `${p.used.map((ch) => esc(CHAINS[ch])).join(' + ')}: <b>${grn(p.total)}</b>${save >= 1 ? ` — на <b>${grn(save)}</b> (${Math.round((save / base.total) * 100)}%) дешевше, ніж усе в ${esc(CHAINS[base.used[0]])}` : ''}.`;
-  el.innerHTML = `<div class="panel__head"><h2>🎄 Новорічний кошик</h2></div>
-    <p class="note">Продукти для основних страв новорічного столу на 4 людини: у кожній позиції — найдешевший відповідний товар мережі в місті ${esc(state.city.name)}, з акціями${MULTI_CHAIN ? ', ціною з карткою АТБ і ціною «від 2–3 шт», якщо стільки й треба' : ' і ціною з карткою АТБ'}.${plans.length > 1 ? ' Можна купити все в одному магазині або розділити між мережами — так дешевше.' : ''}</p>
-    ${tabs}
-    <p class="compare__summary">${lead}</p>
-    ${dishes ? `<h3 class="ny__h">Страви</h3><div class="ny__dishes">${dishes}</div><h3 class="ny__h">Що де купити</h3>` : ''}
-    <div class="ny__groups">${groups}</div>
-    ${miss.length ? `<p class="note">Немає в жодній мережі міста: ${esc(miss.join(', '))}.</p>` : ''}
-    <div class="cart-actions"><button type="button" class="btn ny__add" data-ny-add="${nyPick}">${BAG}Додати в список покупок</button></div>
-    <p class="note">Штучні товари рахуємо цілими упаковками (скільки треба), вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
-  if (seoScroll === 'ny') {
-    seoScroll = null;
-    el.scrollIntoView();
-  }
+  return { cost, plans };
 }
 // Позиція кошика x (рядок мережі) для def: ваговий товар (купуємо на вагу) чи штучний (цілі упаковки).
 // Старі файли статистики ще без прапорця — тоді дивимось на сам товар, якщо його каталог завантажено.
@@ -2105,6 +2134,15 @@ function nyWeighed(x, def) {
   if (x[8] != null) return x[8] === 1;
   const prod = state.byId.get(x[1]);
   return prod ? prod.unit === 'кг' : x[4] === 1 && def[2] === 'кг';
+}
+const nyNum = (v) => String(+v.toFixed(2)).replace('.', ',');
+// Як порахована позиція: вагові — «1,9 кг × 9,99 грн/кг», штучні — «треба 0,4 кг: 2 уп. по 0,3 кг × 39,90 грн».
+function nyCalc(x, def) {
+  const u = def[2];
+  if (nyWeighed(x, def)) return `${nyNum(def[3])} ${u} × ${fmtPrice(x[5])} грн/${u}`;
+  const n = nyPacks(x, def);
+  const pack = u === 'шт' ? `${nyNum(x[4])} шт` : `${nyNum(x[4])} ${u}`;
+  return `треба ${nyNum(def[3])} ${u}: ${n} уп. по ${pack} × ${fmtPrice(x[3])} грн`;
 }
 // Скільки упаковок штучного товару треба (невеликий недобір, до 15% упаковки, — не докуповуємо).
 const nyPacks = (x, def) => Math.max(1, Math.ceil(def[3] / x[4] - 0.15));
@@ -2118,7 +2156,7 @@ function addNewYear(i) {
     const defs = st.basket.items;
     p.pick.forEach((ch, k) => {
       if (!ch) return;
-      const x = st.basket.chains[ch].items[k];
+      const x = nyItems(st, ch, p.tier || nyPlans.tier)[k];
       const [, id, name] = x;
       const need = defs[k][3];
       const prod = state.byId.get(id);
@@ -2135,9 +2173,15 @@ function addNewYear(i) {
 
 function bindCart() {
   app.addEventListener('click', async (e) => {
-    const ny = e.target.closest('[data-ny]');
+    const ny = e.target.closest('.ny__tabs [data-ny]'); // не просто [data-ny]: такий атрибут має й <html> у новорічному оформленні (ny.js)
     if (ny) {
       nyPick = Number(ny.dataset.ny);
+      return renderNewYear();
+    }
+    const tier = e.target.closest('.ny__tiers [data-ny-tier]');
+    if (tier) {
+      nyTier = tier.dataset.nyTier;
+      nyPick = 0;
       return renderNewYear();
     }
     const add = e.target.closest('[data-ny-add]');
