@@ -4379,6 +4379,23 @@ function labelsHtml(p) {
     .join('');
 }
 
+// Товар мережі, якого у вибраному місті немає: шукаємо в її найближчих містах (до 4, і Київ — там найбільший асортимент),
+// не вантажачи весь каталог мережі. АТБ так не шукаємо: його товари інших міст уже є (extra.json).
+async function nearProduct(id) {
+  const chain = chainById(id);
+  const here = state.city;
+  const own = chain !== 'atb' && state.chainCities[chain]?.filter((c) => !c.from && c.slug !== here.slug);
+  if (!own?.length) return null;
+  const d = (c) => (c.lat == null || here.lat == null ? Infinity : (c.lat - here.lat) ** 2 + ((c.lon - here.lon) * Math.cos((here.lat * Math.PI) / 180)) ** 2);
+  const near = [...own].sort((a, b) => d(a) - d(b)).slice(0, 4);
+  if (!near.some((c) => c.slug === 'kyiv') && own.some((c) => c.slug === 'kyiv')) near.push(own.find((c) => c.slug === 'kyiv'));
+  for (const c of near) {
+    const p = await cityProduct(c.slug, id);
+    if (p) return Object.assign(p, { _near: true });
+  }
+  return null;
+}
+
 // Картка товару в іншому місті (#/p/<id>/<місто>) — з мапи «Ціна в інших містах»; вибране місто не змінюється.
 const cityCatalogs = new Map();
 async function cityProduct(slug, id) {
@@ -4456,6 +4473,13 @@ async function renderProduct(id, slug) {
       return;
     }
   }
+  // Товару іншої мережі у вибраному місті немає (у місті немає її магазину чи саме цього товару) — показуємо його
+  // з найближчих міст мережі, де він є (як за посиланням з мапи «Ціна в інших містах»).
+  if (!p && !slug) {
+    app.innerHTML = `${backLink()}<div class="sk" style="height:320px;border-radius:12px"></div>`;
+    p = await nearProduct(id);
+    if (seq !== productSeq) return;
+  }
   if (!p) {
     app.innerHTML = `${backLink()}<p class="status">Товар не знайдено — можливо, його вже немає в каталозі.</p>`;
     return;
@@ -4473,7 +4497,9 @@ async function renderProduct(id, slug) {
         <h1>${esc(p.name)}</h1>
         <div class="chips">${chainTag(p)}${[p.group, p.category, p.brand].filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
         ${
-          p._view
+          p._near
+            ? `<p class="elsewhere-box">${chainsIn(state.city.slug).includes(chainOf(p)) ? `Цього товару немає в магазині ${esc(CHAINS[chainOf(p)])} у місті ${esc(state.city.name)}` : `У місті ${esc(state.city.name)} немає магазину ${esc(CHAINS[chainOf(p)])}`}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, найближчого, де він є.</p>`
+            : p._view
             ? `<p class="elsewhere-box">Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>.${state.byId.has(id) ? ` <a href="#/p/${id}">Показати для міста ${esc(state.city.name)}</a>` : ''}</p>`
             : p.from
               ? `<p class="elsewhere-box">Цього товару немає в магазині ${esc(CHAINS[chainOf(p)] || 'АТБ')} у місті ${esc(state.city.name)}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, де він є.</p>`
