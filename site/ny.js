@@ -114,7 +114,7 @@
         var d = Math.floor(ms / 864e5), hh = Math.floor(ms / 36e5) % 24, mm = Math.floor(ms / 6e4) % 60;
         main = '<span>До Нового року</span> <b class="ny-count__n">' + d + '</b> ' + plural(d, 'день', 'дні', 'днів') +
           ' <b class="ny-count__n">' + hh + '</b> год <b class="ny-count__n">' + mm + '</b> хв' +
-          '<span class="ny-count__wish">Встигніть купити товари до свят без переплат 🐸</span>';
+          '<span class="ny-count__wish">Встигніть купити товари до новорічного столу 🐸 <a href="#/list" data-ny-go>Новорічний кошик →</a></span>';
       }
       el.innerHTML = '<div class="ny-count__in"><span class="ny-count__tree" aria-hidden="true">🎄</span><span class="ny-count__txt">' + main + '</span></div>';
     }
