@@ -2001,6 +2001,15 @@ function renderCart() {
 // відповідний товар кожної мережі міста. Варіанти: усе в одній мережі, у двох або в усіх — що де купити й скільки
 // це заощадить; вибраний варіант додається в список покупок.
 const NY_SLOT = '<section class="panel ny" id="ny"></section>';
+// Посилання «Новорічний кошик →» у відліку до Нового року (ny.js): відкрити список покупок і прокрутити до кошика.
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('a[data-ny-go]')) return;
+  seoScroll = 'ny';
+  if (location.hash === '#/list') {
+    e.preventDefault();
+    route();
+  }
+});
 let nyPick = 0; // вибраний варіант (індекс)
 // Варіант кошика (scraper/stats.js): найдешевші товари, типові (посередині за ціною) чи дорогі (і справжня ікра).
 const NY_TIERS = [['cheap', 'Найдешевший'], ['mid', 'Середній'], ['top', 'Найдорожчий']];
@@ -2101,7 +2110,8 @@ async function renderNewYear() {
     <p class="note">Штучні товари рахуємо цілими упаковками (скільки треба), вагові — за потрібну вагу; страви — за ціною лише тієї частини, що йде в страву. Ціни за ${fmtDate(parseDate(st.date))}.</p>`;
   if (seoScroll === 'ny') {
     seoScroll = null;
-    el.scrollIntoView();
+    // Шапка прилипає згори — відступаємо на її висоту, щоб заголовок кошика не ховався під нею.
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - ($('.top')?.offsetHeight || 0) - 12 });
   }
 }
 // Скільки коштує кожна позиція в кожній мережі (cost[ch][k]: вагові — за потрібну вагу, штучні — за цілі упаковки,

@@ -42,4 +42,6 @@
 .ny-count__txt b { color: #F7DC8A; }
 .ny-count__n { font: 700 22px/1 "JetBrains Mono", monospace; color: #F7DC8A; }
 .ny-count__wish { flex-basis: 100%; font-size: 13px; color: #CFE3D3; }
+/* Посилання на новорічний кошик (він у списку покупок, #/list — app.js прокручує до нього) */
+.ny-count__wish a { color: #F7DC8A; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 :root[data-theme=dark] .ny-count__in { background-color: #22402d; }
