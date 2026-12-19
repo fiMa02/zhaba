@@ -5662,6 +5662,13 @@ const TS_WELCOME_FEATURES = [
   [MULTI_CHAIN ? 'Де дешевше' : 'Інші міста', MULTI_CHAIN ? 'той самий товар в інших мережах і містах' : 'ціна того самого товару в інших містах'],
   ['Обране й кошик', 'побачите, коли збережене подешевшає'],
 ];
+// Кількість товарів у кожній мережі загалом (вітальне вікно); для АТБ без файлу — весь каталог АТБ, що вже завантажений.
+let chainCountsP;
+const chainCounts = () =>
+  (chainCountsP ||= fetch(`${DATA}chains/counts.json`)
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}))
+    .then((c) => ({ atb: state.all.filter((p) => chainOf(p) === 'atb').length || undefined, ...c })));
 function skinWelcome() {
   const n = (x) => x.toLocaleString('uk');
   const chains = state.chains?.length || 1;
@@ -5681,7 +5688,7 @@ function skinWelcome() {
             <ol>${TS_WELCOME_FEATURES.map(([t, d], i) => `<li><i>${String(i + 1).padStart(2, '0')}</i><span><b>${t}</b>${d}</span></li>`).join('')}</ol>
           </div>
           <dl class="ts-welcome__stats">
-            <div><dt data-w-goods-label>товарів у ${esc(CHAINS[state.chain] || 'АТБ')}</dt><dd data-w-goods>${n(state.meta?.productCount || state.products.length)}</dd></div>
+            <div><dt data-w-goods-label>товарів у ${esc(CHAINS[state.chain] || 'АТБ')}</dt><dd data-w-goods>${state.chain === 'atb' ? n(state.products.length) : '…'}</dd></div>
             <div><dt>${MULTI_CHAIN ? 'мереж у місті' : 'міст'}</dt><dd data-w-chains>${MULTI_CHAIN ? chains : n(state.cities.length)}</dd></div>
             <div><dt>оновлення</dt><dd>щодня</dd></div>
           </dl>
@@ -5734,28 +5741,18 @@ function openWelcome() {
   const list = el.querySelector('.welcome__cities');
   const stores = el.querySelector('.welcome__stores');
   const sorted = [...state.cities].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
-  // «Цінник»: «товарів у <мережі>» і «мереж у місті» — для вибраних у вікні міста й магазину
-  // (кількість — productCount з meta.json магазину; вантажимо, лише коли вибрали інше).
-  const counts = new Map();
+  // «Цінник»: «товарів у <мережі>» (уся мережа — унікальні товари в усіх наших містах, data/chains/counts.json,
+  // будує scraper/chain-counts.js) і «мереж у місті» — для вибраних у вікні міста й магазину.
   const paintStats = () => {
     if (!SKIN || !MULTI_CHAIN) return;
-    const label = el.querySelector('[data-w-goods-label]');
     const val = el.querySelector('[data-w-goods]');
     el.querySelector('[data-w-chains]').textContent = chainsIn(slug).filter((c) => c !== 'thrash').length;
-    label.textContent = `товарів у ${CHAINS[chain]}`;
-    const key = `${chain}/${slug}`;
-    if (!counts.has(key)) {
-      counts.set(
-        key,
-        fetch(`${chainDir(chain, slug)}/meta.json`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((m) => m?.productCount ?? null)
-          .catch(() => null),
-      );
-    }
-    val.textContent = '…';
-    counts.get(key).then((c) => {
-      if (`${chain}/${slug}` === key) val.textContent = c == null ? '—' : c.toLocaleString('uk');
+    el.querySelector('[data-w-goods-label]').textContent = `товарів у ${CHAINS[chain]}`;
+    const want = chain;
+    chainCounts().then((c) => {
+      if (chain !== want) return;
+      const v = c[want] ?? null;
+      val.textContent = v == null ? '—' : v.toLocaleString('uk');
     });
   };
   const paintStores = () => {
