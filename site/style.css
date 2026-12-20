@@ -1031,6 +1031,9 @@ html.is-welcome { overflow: hidden; }
 }
 
 /* Ціна «від N шт» — як ціна з карткою АТБ, але своїм кольором */
+/* Умова акції Сільпо: лише онлайн чи в застосунку (app.js, COND) */
+.cond { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 600; color: color-mix(in oklab, #d9661a 80%, var(--ink)); background: color-mix(in oklab, #f08a24 14%, transparent); border-radius: 999px; padding: 2px 8px; }
+.cond--big { display: block; font-size: 14px; font-weight: 400; border-radius: 12px; padding: 8px 12px; margin-top: 10px; }
 .atbcard--multi { color: color-mix(in oklab, #7b3fd1 80%, var(--ink)); background: color-mix(in oklab, #7b3fd1 12%, transparent); }
 /* Новорічний кошик: страви й позначки знижок */
 .ny__h { margin: 14px 0 8px; font-size: 15px; }

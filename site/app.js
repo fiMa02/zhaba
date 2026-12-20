@@ -2580,6 +2580,13 @@ const MULTI_ICON = '<svg class="atbcard__icon" viewBox="0 0 24 24" aria-hidden="
 const CARD_ICON = '<svg class="atbcard__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>';
 
 // extra — додаткова позначка (HTML) на початку рядка позначок.
+// Умова акції Сільпо (scraper/silpo.js, поле cond): «Тільки онлайн» — ціна лише на silpo.ua і в застосунку,
+// цінодиджики — лише в застосунку Сільпо; у магазині на полиці ціна звичайна.
+const COND = {
+  online: ['Лише онлайн', 'Ціна акції — лише для замовлень на silpo.ua або в застосунку «Сільпо»; у магазині ціна звичайна'],
+  app: ['Лише в застосунку', 'Цінодиджик: ціна акції — лише в застосунку «Сільпо» (з четверга по середу); у магазині ціна звичайна'],
+};
+const condTag = (p) => (p.oldPrice && COND[p.cond] ? `<div class="cond" title="${COND[p.cond][1]}">📱 ${COND[p.cond][0]}</div>` : '');
 function card(p, from, extra = '') {
   const sale = p.oldPrice ? `<span class="badge">−${Math.round(discount(p) * 100)}%</span>` : '';
   // «★ найнижча за N дн.» на плитці не показуємо (лише на сторінці товару) — плитки нею переповнені.
@@ -2615,6 +2622,7 @@ function card(p, from, extra = '') {
       </div>
       ${p.cardPrice ? `<div class="atbcard" title="Ціна при оплаті карткою АТБ">${CARD_ICON}<b>${fmtPrice(p.cardPrice)}</b> з карткою</div>` : ''}
       ${p.multi && p.multi[1] < p.price ? `<div class="atbcard atbcard--multi" title="Ціна за штуку при купівлі від ${p.multi[0]} шт">${MULTI_ICON}<b>${fmtPrice(p.multi[1])}</b> від ${p.multi[0]} шт</div>` : ''}
+      ${condTag(p)}
       <div class="card__flags">${extra}${flags}</div>
       ${p._view || p.from || !showTileVs() ? '' : vsTileHtml(p)}
     </div>
@@ -2836,7 +2844,7 @@ const TS_TASTY = {
 };
 function tsTasty(p) {
   const w = TS_TASTY[p.group];
-  if (!w || p.from || !p.oldPrice || !p.img || !p.min30 || !(p.price > 0) || dishonest(p) || isInflated(p.oldPrice, p.regular)) return 0;
+  if (!w || p.from || p.cond || !p.oldPrice || !p.img || !p.min30 || !(p.price > 0) || dishonest(p) || isInflated(p.oldPrice, p.regular)) return 0;
   const h = honestPct(p);
   const d = h < 10 ? 0.2 : h < 20 ? 0.5 + (h - 10) * 0.035 : h <= 50 ? 1 - Math.abs(h - 35) / 75 : Math.max(0.4, 0.8 - (h - 50) * 0.03);
   const c = p.price < 15 ? 0.4 : p.price < 40 ? 0.75 : p.price <= 400 ? 1 : p.price <= 900 ? 0.8 : 0.55;
@@ -2879,7 +2887,7 @@ function honestDeals() {
     return list;
   }
   const all = tsPool()
-    .filter((p) => !TS_NO_DEALS.has(p.group) && !isAdult(p) && p.oldPrice && p.img && honestPct(p) != null && !dishonest(p) && !isInflated(p.oldPrice, p.regular) && !p.from)
+    .filter((p) => !TS_NO_DEALS.has(p.group) && !isAdult(p) && p.oldPrice && p.img && honestPct(p) != null && !dishonest(p) && !isInflated(p.oldPrice, p.regular) && !p.from && !p.cond)
     .sort((a, b) => discount(b) - discount(a));
   const list = [];
   const taken = new Map();
@@ -4570,6 +4578,7 @@ async function renderProduct(id, slug) {
         </div>
         ${p.cardPrice ? `<div class="atbcard atbcard--big">${CARD_ICON}<b>${fmtPrice(p.cardPrice)} грн</b> при оплаті карткою АТБ <span class="note">(−${pct(p.cardPrice, p.price)}%)</span></div>` : ''}
         ${p.multi && p.multi[1] < p.price ? `<div class="atbcard atbcard--big atbcard--multi">${MULTI_ICON}<b>${fmtPrice(p.multi[1])} грн</b> за штуку при купівлі від ${p.multi[0]} шт <span class="note">(−${pct(p.multi[1], p.price)}%)</span></div>` : ''}
+        ${p.oldPrice && COND[p.cond] ? `<p class="cond cond--big">📱 <b>${COND[p.cond][0]}.</b> ${COND[p.cond][1].replace(/^[^:]*: (.)/, (m, c) => c.toUpperCase())}.</p>` : ''}
         ${honestBox(p)}
         ${ageNote(p)}
         <div id="warn"></div>
