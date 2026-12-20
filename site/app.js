@@ -251,7 +251,7 @@ const FAMILY = { silpo: 'f', thrash: 'f', fora: 'f', metro: 'z', auchan: 'z', no
 const ZAKAZ = new Set(['metro', 'auchan', 'novus', 'tavriav', 'megamarket', 'ekomarket']);
 const PREFIX = {
   img: {
-    silpo: 'https://images.silpo.ua/products/300x300/webp/',
+    silpo: 'https://images.silpo.ua/v2/products/300x300/webp/',
     fora: 'https://content.fora.ua/sku/ecommerce/',
     grosh: 'https://d3og57k1dk4307.cloudfront.net/grosh/',
     zakaz: 'https://img2.zakaz.ua/',
