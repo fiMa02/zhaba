@@ -96,7 +96,7 @@
   if (force !== '1' && !((m === 11 && day >= 15) || (m === 0 && day <= 14))) return;
   if (force === '1') h.dataset.nyForce = '1';
   if (force === '1' || !off) h.dataset.ny = '1';
-  document.write('<link rel="stylesheet" href="ny.css?v=171"><script src="ny.js?v=171" defer></' + 'script>');
+  document.write('<link rel="stylesheet" href="ny.css?v=172"><script src="ny.js?v=172" defer></' + 'script>');
 })();
 
 // Дизайн «Цінник» — основний. Старий (звичайний) лишився резервом і вмикається лише на локальному перегляді
@@ -123,5 +123,5 @@
   applyTheme();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap">' +
-    '<link rel="stylesheet" href="skin-tsinnyk.css?v=171">');
+    '<link rel="stylesheet" href="skin-tsinnyk.css?v=172">');
 })();
