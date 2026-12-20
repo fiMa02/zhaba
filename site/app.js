@@ -1455,6 +1455,42 @@ async function ensureChains(chains) {
   });
   peersFor = null;
 }
+// Товари мережі, яких у її магазині цього міста немає, — з ціною найближчого міста мережі, де є (поле from;
+// data/chains/<мережа>/<місто>/extra.json, будує scraper/chain-extra.js). Як extra.json АТБ: пошук і каталог бачать
+// увесь асортимент мережі, з позначкою «Немає у вибраному місті». Вантажимо лише для вибраної мережі й тих,
+// що позначені у фільтрі «Мережа» (Сільпо в Києві — ~34 тис. товарів).
+async function ensureExtra(chains) {
+  const need = [...new Set(chains)].filter((c) => CITY_CHAINS.includes(c) && state.loaded.has(c) && !state.extra.has(c));
+  if (!need.length) return false;
+  need.forEach((c) => state.extra.add(c));
+  const slug = state.city.slug;
+  const lists = await Promise.all(
+    need.map((c) =>
+      Promise.all([
+        fetch(`${chainDir(c, slug)}/extra.json`)
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+        chainCatalog(c),
+      ]),
+    ),
+  );
+  if (state.city.slug !== slug) return false;
+  let added = 0;
+  need.forEach((c, i) => {
+    const [list, cat] = lists[i];
+    for (const x of list) {
+      if (state.byId.has(x.id) || !cat[x.id]) continue;
+      const p = expand({ ...cat[x.id], ...x });
+      p._q = norm(`${p.name} ${p.brand ?? ''}`);
+      p._per = perUnit(p);
+      state.byId.set(p.id, p);
+      state.all.push(p);
+      if (c === state.chain) state.products.push(p);
+      added++;
+    }
+  });
+  return added > 0;
+}
 // extra.json може бути стислим — лише ціни й місто (from); назви, фото, розділи — у спільному data/catalog.json
 // (однакові для всіх міст; будує scraper/fallback.js).
 let catalogCache;
@@ -1499,6 +1535,7 @@ async function loadData() {
   // Мережі, що є в цьому місті (для порівняння на сторінці товару); state.loaded — чиї товари вже в state.all.
   state.chains = ['atb', ...CITY_CHAINS.filter(inCity)];
   state.loaded = new Set(['atb', ...eager, ...(thrash.length ? ['thrash'] : [])]);
+  state.extra = new Set(); // мережі, чий асортимент з інших міст (extra.json) уже в state.all
   const collator = new Intl.Collator('uk');
   // state.all — товари всіх мереж міста (сторінки товарів, обране, порівняння); state.products — лише вибраної мережі.
   const dealItems = (dealsFile?.items || []).filter((p) => !state.loaded.has(p.chain) && state.chains.includes(p.chain));
@@ -4302,6 +4339,11 @@ function renderList() {
   document.querySelector('.top').classList.remove('is-product', 'is-home');
   document.title = 'Жаба — трекер супермаркетів';
   const q = filters.q.trim();
+  // Асортимент мережі з інших міст (ensureExtra) — у фоні; коли дійде, перемальовуємо список.
+  if (MULTI_CHAIN && state.extra) {
+    const slug = state.city.slug;
+    ensureExtra([state.chain, ...(filters.chains || [])]).then((added) => added && state.city.slug === slug && location.hash === '#/all' && renderList());
+  }
   if (isBarcode(q) && state.barcode?.q !== q) {
     app.innerHTML = skeleton(4);
     lookupBarcode(q).then(({ hits, name }) => {
