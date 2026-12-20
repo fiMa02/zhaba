@@ -4965,6 +4965,12 @@ let vsTab = null; // остання відкрита вкладка — щоб �
 const CHEVRON = '<svg class="vs-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function renderChainVs(el, p) {
   const others = otherChains(p);
+  // Інших мереж немає (напр., поки вантажились ціни, змінилось місто чи мережа — і в новому місті порівнювати нема з ким):
+  // блок прибираємо, а не показуємо «Порівняння з undefined».
+  if (!others.length) {
+    el.remove();
+    return;
+  }
   // Товари інших мереж міста — догружаємо (перший раз — кілька секунд), потім малюємо.
   if (others.some((c) => CITY_CHAINS.includes(c) && !state.loaded.has(c))) {
     el.innerHTML = '<div class="panel__head"><h2>Порівняння з іншими мережами</h2></div><p class="note">Завантажуємо ціни інших мереж…</p>';
