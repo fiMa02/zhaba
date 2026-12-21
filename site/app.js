@@ -929,25 +929,53 @@ async function loadDevStats() {
     if (btn && btn.isConnected) btn.disabled = false;
   }
 }
-async function fetchDevStats(days, site, ck, shown) {
-  const end = Date.now() + 3600e3;
-  const range = { start: gcHour(end - days * 86400e3), end: gcHour(end) };
-  // Усі шляхи за період (перегляди й події) — сторінками по 100.
+// Усі шляхи (перегляди й події) за період [start, end] (мс, рівно на годину; кінцева година входить).
+// API віддає по 100, а наступну сторінку — лише через exclude_paths з усіма вже отриманими id; задовга адреса
+// (від ~7 тис. символів разом із ключем) обриває з'єднання — «Failed to fetch» на тижні й більше. Тож id — через кому
+// і не більше 400; якщо шляхів за період більше — ділимо період навпіл і складаємо лічильники та денні ряди.
+async function gcHits(start, end) {
   let hits = [];
-  for (let page = 0; page < 10; page++) {
-    const r = await gcGet('/stats/hits', { ...range, limit: 100, ...(hits.length ? { exclude_paths: hits.map((h) => h.path_id) } : {}) });
+  for (let page = 0; page < 4; page++) {
+    const r = await gcGet('/stats/hits', { start: gcHour(start), end: gcHour(end), limit: 100, ...(hits.length ? { exclude_paths: hits.map((h) => h.path_id).join(',') } : {}) });
     hits = hits.concat(r.hits || []);
-    if (!r.more) break;
+    if (!r.more) return hits;
   }
+  const mid = Math.floor((start + end) / 2 / 3600e3) * 3600e3;
+  if (mid <= start || mid >= end) return hits; // понад 400 шляхів за одну годину — лишаємо перші 400
+  const merged = new Map();
+  for (const h of [...(await gcHits(start, mid - 3600e3)), ...(await gcHits(mid, end))]) {
+    const m = merged.get(h.path_id);
+    if (!m) {
+      merged.set(h.path_id, { ...h, stats: h.stats && h.stats.map((d) => ({ ...d })) });
+      continue;
+    }
+    m.count += h.count;
+    if (h.stats) {
+      m.stats = m.stats || [];
+      for (const d of h.stats) {
+        const same = m.stats.find((x) => x.day === d.day);
+        if (same) same.daily = (same.daily || 0) + (d.daily || 0);
+        else m.stats.push({ ...d });
+      }
+    }
+  }
+  return [...merged.values()];
+}
+async function fetchDevStats(days, site, ck, shown) {
+  const end = Math.floor((Date.now() + 3600e3) / 3600e3) * 3600e3;
+  const range = { start: gcHour(end - days * 86400e3), end: gcHour(end) };
+  const hits = await gcHits(end - days * 86400e3, end);
   const mine = hits.filter((h) => site === 'all' || (site === 'test') === gcIsTest(h.path));
-  const only = site === 'all' ? {} : { include_paths: mine.map((h) => h.path_id) };
+  // Фільтр за версією сайту — коротшим списком: «Основний» = усі, крім шляхів тестової копії.
+  const testIds = hits.filter((h) => gcIsTest(h.path)).map((h) => h.path_id);
+  const only = site === 'all' ? {} : site === 'main' && testIds.length < mine.length ? (testIds.length ? { exclude_paths: testIds.join(',') } : {}) : { include_paths: mine.map((h) => h.path_id).join(',') };
   const empty = site !== 'all' && !mine.length;
   const total = empty ? { total: 0, total_events: 0, stats: [] } : await gcGet('/stats/total', { ...range, ...only });
   const parts = {};
   for (const k of ['locations', 'toprefs', 'browsers', 'systems', 'sizes']) parts[k] = empty ? [] : (await gcGet(`/stats/${k}`, { ...range, limit: 8, ...only })).stats || [];
   // Унікальні відвідувачі — подія visit/day (раз на день з браузера); по днях — для графіка.
   const dayIds = mine.filter((h) => gcStrip(h.path) === 'visit/day').map((h) => h.path_id);
-  const uniq = dayIds.length ? await gcGet('/stats/total', { ...range, include_paths: dayIds }) : null;
+  const uniq = dayIds.length ? await gcGet('/stats/total', { ...range, include_paths: dayIds.join(',') }) : null;
   const args = [mine, total, parts, days, uniq];
   gcCache.set(ck, { args, at: Date.now() });
   if (!$('#dsBody') || DEV_STATS.days !== days || DEV_STATS.site !== site) return;
