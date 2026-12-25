@@ -3,6 +3,7 @@
 // замість порожнього <main id="app"> уже є текст про товар (назва, ціна в Києві й по містах, історія, перевірка акції):
 // його бачать пошуковики, а людина — поки вантажиться сайт; далі boot.js міняє адресу на /#/p/<id> (без переходу),
 // і сайт показує повноцінну сторінку товару. Плюс каталог розділів site/catalog/ і sitemap.xml.
+// Товари Сільпо — так само, але лише з одного міста (Київ).
 // Запускається під час публікації (.github/workflows/deploy.yml) з даних у site/data; у git результат не зберігається.
 //
 //   node .github/seo/build.mjs   — локально, щоб переглянути (npm run serve → /p/<id>/)
@@ -101,6 +102,25 @@ function saleCheck(hist, price, oldPrice) {
   return { fake: false, ref };
 }
 
+// Висновок про акцію (check — з saleCheck) і рядок «Ціну відстежуємо з…» — спільні для сторінок АТБ і Сільпо.
+function verdictBox(price, old, check) {
+  if (!old) return '';
+  const off = Math.round((1 - price / old) * 100);
+  if (!check) return `<p class="seo-box">Акція: −${off}% від ${grn(old)}. Історії до акції ще замало, щоб її перевірити.</p>`;
+  return check.fake
+    ? `<p class="seo-box seo-box--warn"><b>⚠ Ціну до знижки завищено.</b> Перед акцією товар коштував ${grn(check.ref)}, а не ${grn(old)}: реальна знижка — ${check.real > 0 ? `${check.real}%` : 'відсутня'}, а не ${off}%.</p>`
+    : `<p class="seo-box seo-box--good"><b>✓ Чесна знижка.</b> Перед акцією товар коштував ${grn(check.ref)} — знижка −${off}% справжня.</p>`;
+}
+function historyFact(hist) {
+  const seen = hist.filter((h) => h[1] != null).map((h) => h[1]);
+  if (!seen.length) return '';
+  const changes = hist.filter((h, k) => k && h[1] != null && h[1] !== hist[k - 1][1]).length;
+  const lo = Math.min(...seen);
+  const hi = Math.max(...seen);
+  return `<li>Ціну відстежуємо з <b>${fmtDate(hist[0][0])}</b>: ${lo === hi ? '' : `найнижча — <b>${grn(lo)}</b>, найвища — <b>${grn(hi)}</b>, `}${changes ? `змінювалась <b>${changes}</b> раз${changes % 10 >= 2 && changes % 10 <= 4 && (changes % 100 < 12 || changes % 100 > 14) ? 'и' : changes % 10 === 1 && changes % 100 !== 11 ? '' : 'ів'}` : 'ціна не змінювалась'}.</li>`;
+}
+const AGE_NOTE = `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>`;
+
 // Маленький графік ціни (SVG, без скриптів): ступінчаста лінія за весь відстежений період.
 function sparkline(hist) {
   const pts = hist.filter((h) => h[1] != null).map((h) => [Date.parse(h[0]), h[1]]);
@@ -170,8 +190,6 @@ for (const [idStr, c] of Object.entries(catalog)) {
     .sort((a, b) => a.price - b.price || order.indexOf(a.slug) - order.indexOf(b.slug));
   const home = prices.find((p) => p.slug === HOME) || prices.slice().sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug))[0];
   const hist = history(home.slug, id);
-  const seen = hist.filter((h) => h[1] != null).map((h) => h[1]);
-  const changes = hist.filter((h, k) => k && h[1] != null && h[1] !== hist[k - 1][1]).length;
   const check = home.old ? saleCheck(hist, home.price, home.old) : null;
   const where = home.slug === HOME ? 'у Києві' : `у місті ${cityName[home.slug]}`;
   const lo = prices[0];
@@ -186,15 +204,8 @@ for (const [idStr, c] of Object.entries(catalog)) {
     (prices.length > 1 ? `У ${prices.length} містах — від ${grn(lo.price)} до ${grn(hi.price)}. ` : '') +
     'Графік зміни ціни й перевірка, чи справжня знижка.';
   const facts = [];
-  if (seen.length) facts.push(`<li>Ціну відстежуємо з <b>${fmtDate(hist[0][0])}</b>: ${Math.min(...seen) === Math.max(...seen) ? '' : `найнижча — <b>${grn(Math.min(...seen))}</b>, найвища — <b>${grn(Math.max(...seen))}</b>, `}${changes ? `змінювалась <b>${changes}</b> раз${changes % 10 >= 2 && changes % 10 <= 4 && (changes % 100 < 12 || changes % 100 > 14) ? 'и' : changes % 10 === 1 && changes % 100 !== 11 ? '' : 'ів'}` : 'ціна не змінювалась'}.</li>`);
+  if (hist.length) facts.push(historyFact(hist));
   if (prices.length > 1) facts.push(`<li>У ${prices.length} містах: найдешевше — <b>${grn(lo.price)}</b> (${esc(cityName[lo.slug])}), найдорожче — <b>${grn(hi.price)}</b> (${esc(cityName[hi.slug])}).</li>`);
-  const verdict = !home.old
-    ? ''
-    : !check
-      ? `<p class="box">Акція: −${Math.round((1 - home.price / home.old) * 100)}% від ${grn(home.old)}. Історії до акції ще замало, щоб її перевірити.</p>`
-      : check.fake
-        ? `<p class="box box--warn"><b>⚠ Ціну до знижки завищено.</b> Перед акцією товар коштував ${grn(check.ref)}, а не ${grn(home.old)}: реальна знижка — ${check.real > 0 ? `${check.real}%` : 'відсутня'}, а не ${Math.round((1 - home.price / home.old) * 100)}%.</p>`
-        : `<p class="box box--good"><b>✓ Чесна знижка.</b> Перед акцією товар коштував ${grn(check.ref)} — знижка −${Math.round((1 - home.price / home.old) * 100)}% справжня.</p>`;
   const rows = prices
     .slice(0, 12)
     .map((p) => `<li><a href="/#/p/${id}/${p.slug}">${esc(cityName[p.slug] || p.slug)}</a><b>${grn(p.price)}</b></li>`)
@@ -208,7 +219,7 @@ for (const [idStr, c] of Object.entries(catalog)) {
 <h1>${esc(c.name)}</h1>
 <p class="seo-meta">${[c.brand, c.category].filter(Boolean).map(esc).join(' · ')}</p>
 <p class="seo-price"><span class="${home.old ? 'seo-sale' : ''}">${grn(home.price)}</span>${home.old ? ` <s>${grn(home.old)}</s>` : ''} <small>за ${esc(c.unit)} ${where}</small></p>
-${verdict.replace(/class="box( box--(\w+))?"/, (m, _, k) => `class="seo-box${k ? ` seo-box--${k}` : ''}"`)}
+${verdictBox(home.price, home.old, check)}
 ${c.group === 'Алкоголь' ? `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>` : ''}
 <a class="btn btn--primary" href="/#/p/${id}">Відкрити графік і стежити за ціною</a>
 </div>
@@ -234,7 +245,7 @@ writePage(
     desc: `Каталог ${n} товарів АТБ з історією цін у ${cities.length} містах: розділи, поточні ціни, перевірка акцій.`,
     canon: '/catalog/',
     body: `<div class="seo" data-group=""><h1>Усі товари АТБ</h1><p>${n} товарів з історією цін у ${cities.length} містах. Оберіть розділ:</p>
-<ul class="seo-cities">${sorted.map(([g, list]) => `<li><a href="/catalog/${slugify(g)}/">${esc(g)}</a> <small>${list.length}</small></li>`).join('')}</ul></div>`,
+<ul class="seo-cities">${sorted.map(([g, list]) => `<li><a href="/catalog/${slugify(g)}/">${esc(g)}</a> <small>${list.length}</small></li>`).join('')}</ul><p><a href="/catalog/silpo/">Усі товари Сільпо</a></p></div>`,
   }),
 );
 for (const [g, list] of sorted) {
@@ -250,6 +261,96 @@ for (const [g, list] of sorted) {
     }),
   );
   urls.push(`${ORIGIN}/catalog/${slugify(g)}/`);
+}
+
+// ---------- Сільпо: сторінки товарів /p/<id>/ і каталог /catalog/silpo/, /catalog/silpo-<розділ>/ ----------
+// Лише одне місто (SILPO_CITY): у різних містах магазини Сільпо мають різний набір товарів, а всіх їх разом понад 40 тис. —
+// стільки сторінок не вмістилося б у публікацію. Ціна й історія — цього міста, порівняння міст — уже на самому сайті.
+// Адреса розділу — з дефісом, а не вкладена: boot.js впізнає /catalog/<один рівень>/.
+const SILPO_CITY = 'kyiv';
+const SILPO_DIR = `chains/silpo/${SILPO_CITY}`;
+const SILPO_IMG = 'https://images.silpo.ua/v2/products/300x300/webp/'; // як PREFIX.img.silpo в app.js
+await fetchMissing(['chains/silpo/catalog.json', `${SILPO_DIR}/products.json`, ...Array.from({ length: 100 }, (_, i) => `${SILPO_DIR}/history/${shard(i)}.json`)]);
+const silpoCatalog = read('chains/silpo/catalog.json', {});
+const silpoHist = {};
+for (let i = 0; i < 100; i++) Object.assign(silpoHist, read(`${SILPO_DIR}/history/${shard(i)}.json`, {}));
+const SILPO_COND = { online: 'лише для замовлень онлайн', app: 'лише в застосунку «Сільпо»' };
+const silpoGroups = new Map();
+const silpoWhere = SILPO_CITY === 'kyiv' ? 'у Києві' : `у місті ${cityName[SILPO_CITY]}`;
+let nSilpo = 0;
+for (const p of read(`${SILPO_DIR}/products.json`, [])) {
+  const c = silpoCatalog[p.id];
+  if (!c || p.out || p.price == null || c.group === 'Тютюнові вироби') continue;
+  const { id, price } = p;
+  const old = p.oldPrice > price ? p.oldPrice : null;
+  const hist = silpoHist[id] || [];
+  const g = c.group || 'Інше';
+  if (!silpoGroups.has(g)) silpoGroups.set(g, []);
+  silpoGroups.get(g).push({ id, name: c.name, price, old });
+  const img = c.img ? (/^https?:/.test(c.img) ? c.img : SILPO_IMG + c.img) : '';
+  const cond = old && SILPO_COND[p.cond];
+  const spark = sparkline(hist);
+  const facts = historyFact(hist);
+  const body = `<div class="seo"${c.group === 'Алкоголь' ? ' data-adult' : ''}>
+<nav class="seo-crumbs"><a href="/catalog/silpo/">Усі товари Сільпо</a> › <a href="/catalog/silpo-${slugify(g)}/">${esc(g)}</a></nav>
+<article class="seo-product">
+${img ? `<img class="seo-product__img" src="${esc(img)}" alt="${esc(c.name)}" width="200" height="200">` : '<span></span>'}
+<div>
+<h1>${esc(c.name)}</h1>
+<p class="seo-meta">${['Сільпо', c.brand === 'Без ТМ' ? '' : c.brand, c.category].filter(Boolean).map(esc).join(' · ')}</p>
+<p class="seo-price"><span class="${old ? 'seo-sale' : ''}">${grn(price)}</span>${old ? ` <s>${grn(old)}</s>` : ''} <small>за ${esc(c.unit)} ${silpoWhere}</small></p>
+${cond ? `<p class="seo-box">Ціна акції діє ${cond}; у магазині ціна звичайна.</p>` : ''}
+${p.multi ? `<p class="seo-box">Від ${p.multi[0]} ${esc(c.unit)} — по <b>${grn(p.multi[1])}</b>.</p>` : ''}
+${verdictBox(price, old, old ? saleCheck(hist, price, old) : null)}
+${c.group === 'Алкоголь' ? AGE_NOTE : ''}
+<a class="btn btn--primary" href="/#/p/${id}">Відкрити графік і стежити за ціною</a>
+</div>
+</article>
+${spark ? `<section class="seo-sec"><h2>Як змінювалась ціна ${silpoWhere}</h2>${spark.replace('class="spark"', 'class="seo-spark"')}</section>` : ''}
+${facts ? `<ul class="seo-facts">${facts}</ul>` : ''}
+</div>`;
+  writePage(
+    `p/${id}`,
+    appPage({
+      title: `${c.name} — ціна в Сільпо та історія цін`,
+      desc: `${c.name}: ${grn(price)} у Сільпо ${silpoWhere.replace(/^у /, 'в ')}${old ? ` (акція${cond ? ` ${cond}` : ''}, до знижки ${grn(old)})` : ''}. Графік зміни ціни й перевірка, чи справжня знижка.`,
+      canon: `/p/${id}/`,
+      body,
+      og: img,
+    }),
+  );
+  urls.push(`${ORIGIN}/p/${id}/`);
+  built.add(id);
+  nSilpo++;
+}
+if (nSilpo) {
+  const list = [...silpoGroups].sort((a, b) => a[0].localeCompare(b[0], 'uk'));
+  writePage(
+    'catalog/silpo',
+    appPage({
+      title: 'Усі товари Сільпо — ціни та історія цін | Жаба',
+      desc: `Каталог ${nSilpo} товарів Сільпо ${silpoWhere} з історією цін: розділи, поточні ціни, перевірка акцій.`,
+      canon: '/catalog/silpo/',
+      body: `<div class="seo" data-group="" data-chain="silpo"><nav class="seo-crumbs"><a href="/catalog/">Усі товари АТБ</a></nav><h1>Усі товари Сільпо</h1><p>${nSilpo} товарів з історією цін ${silpoWhere}. Оберіть розділ:</p>
+<ul class="seo-cities">${list.map(([g, l]) => `<li><a href="/catalog/silpo-${slugify(g)}/">${esc(g)}</a> <small>${l.length}</small></li>`).join('')}</ul></div>`,
+    }),
+  );
+  urls.push(`${ORIGIN}/catalog/silpo/`);
+  for (const [g, l] of list) {
+    l.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+    const dir = `catalog/silpo-${slugify(g)}`;
+    writePage(
+      dir,
+      appPage({
+        title: `${g} — ціни в Сільпо та історія цін | Жаба`,
+        desc: `${g}: ${l.length} товарів Сільпо з поточними цінами ${silpoWhere} і графіком зміни ціни. Перевірте, чи справжня знижка.`,
+        canon: `/${dir}/`,
+        body: `<div class="seo" data-group="${esc(g)}" data-chain="silpo"${g === 'Алкоголь' ? ' data-adult' : ''}><nav class="seo-crumbs"><a href="/catalog/silpo/">Усі товари Сільпо</a></nav><h1>${esc(g)} — Сільпо</h1>
+<ul class="seo-cities">${l.map((p) => `<li><a href="/p/${p.id}/">${esc(p.name)}</a> — <b class="${p.old ? 'seo-sale' : ''}">${grn(p.price)}</b></li>`).join('')}</ul></div>`,
+      }),
+    );
+    urls.push(`${ORIGIN}/${dir}/`);
+  }
 }
 
 // ---------- Статистика й новорічний кошик (data/stats/<місто>.json: АТБ, а де є — і Сільпо, як на основному сайті) ----------
@@ -321,7 +422,7 @@ function nyTiers(ny) {
 <h2>Середній варіант докладно</h2>`;
 }
 // АТБ чи Сільпо: суми трьох варіантів обох мереж, покупка «кожна позиція там, де дешевше» і таблиця позицій
-// середнього варіанта (як «Дві мережі» в кошику на сайті). Товари Сільпо — без посилань (сторінки для Google — лише АТБ).
+// середнього варіанта (як «Дві мережі» в кошику на сайті). Посилання на товар Сільпо — лише якщо для нього є сторінка (Київ).
 function nySilpo(ny, where) {
   const s = ny.silpo;
   if (!s) return '';
@@ -330,14 +431,14 @@ function nySilpo(ny, where) {
     return a + (v.length ? Math.min(...v) : 0);
   }, 0);
   const cheaper = ny.rows.filter((r, k) => !r.miss && !s.rows[k].miss && s.rows[k].cost < r.cost).length;
-  const cell = (r, link) => (!r || r.miss ? '<td>—</td>' : `<td><b>${grn(r.cost)}</b><br><small>${r.packs > 1 ? `${r.packs} × ` : ''}${link ? pLink(r.id, esc(r.name)) : esc(r.name)}</small></td>`);
+  const cell = (r) => (!r || r.miss ? '<td>—</td>' : `<td><b>${grn(r.cost)}</b><br><small>${r.packs > 1 ? `${r.packs} × ` : ''}${pLink(r.id, esc(r.name))}</small></td>`);
   return `<section class="seo-sec"><h2>АТБ чи Сільпо: де дешевше ${where}</h2>
 <ul class="seo-cities">${TIER_NAMES.filter(([k]) => ny.tiers[k] && s.tiers[k])
     .map(([k, n]) => `<li><span>${n} варіант</span><span>АТБ <b>${grnR(ny.tiers[k].total)}</b> · Сільпо <b>${grnR(s.tiers[k].total)}</b></span></li>`)
     .join('')}</ul>
 <p>Середній варіант, якщо кожну позицію купувати там, де вона дешевша: <b>${grnR(both)}</b>${cheaper ? ` (у Сільпо дешевше ${cheaper} ${plural(cheaper, 'позиція', 'позиції', 'позицій')})` : ' — у Сільпо жодна позиція не дешевша, тож усе вигідніше брати в АТБ'}.</p>
 <div class="seo-scroll"><table class="seo-table"><thead><tr><th>Позиція (середній варіант)</th><th>АТБ</th><th>Сільпо</th></tr></thead><tbody>${ny.rows
-    .map((r, k) => `<tr><th>${esc(r.def[1])} <small>${num(r.def[3])} ${r.def[2]}</small></th>${cell(r, true)}${cell(s.rows[k])}</tr>`)
+    .map((r, k) => `<tr><th>${esc(r.def[1])} <small>${num(r.def[3])} ${r.def[2]}</small></th>${cell(r)}${cell(s.rows[k])}</tr>`)
     .join('')}</tbody></table></div></section>`;
 }
 const nyYear = (d) => (+d.slice(5, 7) >= 7 ? +d.slice(0, 4) + 1 : +d.slice(0, 4));
@@ -381,7 +482,7 @@ ${ny.have.some((r) => catalog[r.id]?.group === 'Алкоголь') ? `<p class="
 </div>`;
 }
 
-// Сільпо (де є): та сама картина «що дорожчає», коротше; товари — без посилань (сторінки для Google є лише в АТБ).
+// Сільпо (де є): та сама картина «що дорожчає», коротше.
 function silpoRising(r, where) {
   if (!r) return '';
   return `<section class="seo-sec"><h2>Сільпо ${where}: що дорожчає</h2>
@@ -392,7 +493,7 @@ function silpoRising(r, where) {
     .join('')}</ul>
 ${r.top?.length ? `<h3>Товари Сільпо, що найбільше подорожчали</h3><ul class="seo-cities">${r.top
     .slice(0, 10)
-    .map(([, n, a, b, v]) => `<li><span>${esc(n)}</span><span>${grn(a)} → <b>${grn(b)}</b> (${pct(v, 0)})</span></li>`)
+    .map(([id, n, a, b, v]) => `<li><span>${pLink(id, esc(n))}</span><span>${grn(a)} → <b>${grn(b)}</b> (${pct(v, 0)})</span></li>`)
     .join('')}</ul>` : ''}</section>`;
 }
 const chainsName = (st) => (st.rising?.silpo || st.basket?.chains?.silpo ? 'АТБ і Сільпо' : 'АТБ');
@@ -487,4 +588,4 @@ fs.writeFileSync(
   path.join(SITE, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc><lastmod>${updated}</lastmod></url>`).join('\n')}\n</urlset>\n`,
 );
-console.log(`SEO: сторінок товарів ${n}, розділів ${groups.size}, у sitemap ${urls.length} адрес`);
+console.log(`SEO: сторінок товарів АТБ ${n}, Сільпо ${nSilpo}, розділів ${groups.size}, у sitemap ${urls.length} адрес`);
