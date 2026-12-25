@@ -1562,6 +1562,8 @@ async function loadData() {
   state.thrash = thrash;
   // Мережі, що є в цьому місті (для порівняння на сторінці товару); state.loaded — чиї товари вже в state.all.
   state.chains = ['atb', ...CITY_CHAINS.filter(inCity)];
+  // Вибрані у фільтрі мережі, яких у цьому місті немає (каталог Сільпо з Google, зміна міста), — прибираємо.
+  if (filters.chains?.length) filters.chains = filters.chains.filter((c) => c === 'thrash' || state.chains.includes(c));
   state.loaded = new Set(['atb', ...eager, ...(thrash.length ? ['thrash'] : [])]);
   state.extra = new Set(); // мережі, чий асортимент з інших міст (extra.json) уже в state.all
   const collator = new Intl.Collator('uk');
@@ -2349,6 +2351,9 @@ for (const [k, v] of new URLSearchParams(location.search)) {
 // Сторінка каталогу для пошуковиків (/catalog/<розділ>/, адресу вже змінив boot.js на #/all): одразу цей розділ, без інших фільтрів.
 const seoGroup = app.querySelector('.seo[data-group]')?.dataset.group;
 if (seoGroup != null) Object.assign(filters, { q: '', group: seoGroup, cat: '', sale: false, card: false, inflated: false, local: false, honest: false, pmin: '', pmax: '' });
+// Каталог Сільпо (/catalog/silpo…/, data-chain) — одразу з товарами Сільпо; каталог АТБ — без вибору мережі.
+const seoChain = app.querySelector('.seo[data-chain]')?.dataset.chain;
+if (seoGroup != null) filters.chains = seoChain ? [seoChain] : [];
 delete filters.low; // прибраний фільтр «★ Найнижча ціна» (міг лишитися в sessionStorage)
 if (filters.sort === 'per-asc') filters.sort = 'per-kg'; // колишнє «Дешевші за кг/л»
 // Колишні сортування «Спершу завищені/реальні акції»: завищені тепер — фільтр.
