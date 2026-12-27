@@ -145,7 +145,7 @@ function sparkline(hist) {
 // і картинка для прев'ю, а в <main id="app"> — готовий текст. Скрипти — ті самі, що на головній (політика безпеки та сама).
 const INDEX = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
 function appPage({ title, desc, canon, body, og }) {
-  // og — картинка товару (квадратна, прев'ю «summary»); без неї лишається загальна og.png сайту.
+  // og — картинка товару (квадратна, прев'ю «summary»); без неї лишається загальна og-2.png сайту.
   let h = INDEX;
   const sub = (re, to) => {
     if (!re.test(h)) throw new Error(`index.html: не знайдено ${re}`);
