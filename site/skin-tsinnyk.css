@@ -305,7 +305,7 @@
 .ts-sorts button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .ts-showmore { font: 700 13px var(--f-mono) !important; letter-spacing: .04em; border: 1.5px solid var(--ink) !important; border-radius: 12px !important; background: transparent !important; padding: 12px 24px !important; }
 :root[data-ui=tsinnyk] .card.ts-best { position: relative; border-color: var(--accent); background: var(--accent-soft); }
-:root[data-ui=tsinnyk] .card.ts-best .card__body { background: var(--paper); }
+:root[data-ui=tsinnyk] .card.ts-best:not(:has(.price--sale)) .card__body { background: var(--paper); }
 .ts-flag {
   position: absolute; z-index: 3; top: -11px; left: 12px; background: var(--accent); color: #fff; font: 700 10.5px var(--f-mono);
   letter-spacing: .04em; padding: 4px 9px; border-radius: 7px; transform: rotate(-2deg); white-space: nowrap;
