@@ -2840,12 +2840,13 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome>Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome="example">Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-welcome="short">Вітальне: додаткове</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
     if (a) a.href = a.getAttribute('href').split('#')[0] + location.hash;
-    if (e.target.closest('[data-ts-welcome]')) openWelcome();
+    const w = e.target.closest('[data-ts-welcome]');
+    if (w) openWelcome(w.dataset.tsWelcome);
     if (e.target.closest('[data-ts-theme]')) setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
     if (e.target.closest('[data-ts-frog]')) tsFrogTrip(true);
     // Підтвердження віку: увімкнути / скинути, щоб перевірити, як сайт виглядає для нового відвідувача.
@@ -5794,66 +5795,14 @@ const WELCOME_FEATURES = [
   ['<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'Порівняння', MULTI_CHAIN ? 'Той самий товар в інших мережах і містах — де дешевше.' : 'Ціна того самого товару в інших містах — де дешевше.'],
   ['<path d="M12 20.5s-7.6-4.7-9.4-9.6C1.4 7.6 3.6 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.4 0 5.6 3.1 4.4 6.4-1.8 4.9-9.4 9.6-9.4 9.6Z"/>', 'Обране й список покупок', 'Збережіть товари — побачите, коли вони подешевшають.'],
 ];
-// «Цінник»: вітальне вікно — великий жовтий цінник «Жаби», протокол можливостей і вибір міста праворуч.
-// Класи-гачки (welcome__cities, welcome__stores, welcome__go, welcome__close) ті самі — логіку openWelcome не чіпаємо.
-const TS_WELCOME_FEATURES = [
-  ['Історія кожної ціни', 'графік, мінімум і максимум, усі подорожчання'],
-  ['Перевірка акцій', '«стара» ціна проти реальної ціни до акції'],
-  [MULTI_CHAIN ? 'Де дешевше' : 'Інші міста', MULTI_CHAIN ? 'той самий товар в інших мережах і містах' : 'ціна того самого товару в інших містах'],
-  ['Обране й кошик', 'побачите, коли збережене подешевшає'],
-];
-// Кількість товарів у кожній мережі загалом (вітальне вікно); для АТБ без файлу — весь каталог АТБ, що вже завантажений.
-let chainCountsP;
-const chainCounts = () =>
-  (chainCountsP ||= fetch(`${DATA}chains/counts.json`)
-    .then((r) => (r.ok ? r.json() : {}))
-    .catch(() => ({}))
-    .then((c) => ({ atb: state.all.filter((p) => chainOf(p) === 'atb').length || undefined, ...c })));
-function skinWelcome() {
-  const n = (x) => x.toLocaleString('uk');
-  const chains = state.chains?.length || 1;
-  const date = state.meta?.updated ? fmtDate(parseDate(state.meta.updated)) : '';
-  return `<div class="welcome__box ts-welcome__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
-      <button type="button" class="welcome__close" aria-label="Закрити"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-      <div class="welcome__scroll ts-welcome__grid">
-        <section class="ts-welcome__intro">
-          <div class="ts-welcome__tag">
-            <span class="ts-welcome__kicker">ТРЕКЕР ЦІН${date ? ` · ВИПУСК ВІД ${date}` : ''}</span>
-            <div class="ts-welcome__brand">${FROG_SVG}<b>Жаба</b></div>
-            <div class="ts-welcome__row"><span>щоб жаба не душила</span><i aria-hidden="true"></i></div>
-          </div>
-          <h2 id="welcomeTitle">Стежимо за цінами${TEST_COPY ? ' в усіх мережах' : ' в АТБ і Сільпо'} і перевіряємо, чи чесні акції</h2>
-          <div class="ts-welcome__proto">
-            <div class="ts-welcome__step">ЩО ВМІЄ ЖАБА</div>
-            <ol>${TS_WELCOME_FEATURES.map(([t, d], i) => `<li><i>${String(i + 1).padStart(2, '0')}</i><span><b>${t}</b>${d}</span></li>`).join('')}</ol>
-          </div>
-          <dl class="ts-welcome__stats">
-            <div><dt data-w-goods-label>товарів у ${esc(CHAINS[state.chain] || 'АТБ')}</dt><dd data-w-goods>${state.chain === 'atb' ? n(state.products.length) : '…'}</dd></div>
-            <div><dt>${MULTI_CHAIN ? 'мереж у місті' : 'міст'}</dt><dd data-w-chains>${MULTI_CHAIN ? chains : n(state.cities.length)}</dd></div>
-            <div><dt>оновлення</dt><dd>щодня</dd></div>
-          </dl>
-        </section>
-        <section class="ts-welcome__place welcome__place">
-          <div class="ts-welcome__step">01 / ВАШЕ МІСТО</div>
-          <label class="place__search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" placeholder="Знайти місто" autocomplete="off" aria-label="Знайти місто"></label>
-          <div class="place__cities welcome__cities" role="listbox" aria-label="Місто"></div>
-          <div class="welcome__stores"${MULTI_CHAIN ? '' : ' hidden'}></div>
-        </section>
-      </div>
-      <div class="welcome__foot">
-        <span class="note">${MULTI_CHAIN ? 'Місто й магазин' : 'Місто'} можна змінити в налаштуваннях.</span>
-        <button type="button" class="btn btn--primary welcome__go">Почати <span aria-hidden="true">→</span></button>
-      </div>
-    </div>`;
-}
-function openWelcome() {
+// Звичайний дизайн (?ui=0).
+function openPlainWelcome() {
   document.querySelector('.welcome')?.remove();
   let slug = state.city.slug;
   let chain = state.chain;
   const el = document.createElement('div');
-  el.className = SKIN ? 'welcome ts-welcome' : 'welcome';
-  el.innerHTML = SKIN ? skinWelcome() : `<div class="welcome__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  el.className = 'welcome';
+  el.innerHTML = `<div class="welcome__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
       <button type="button" class="welcome__close" aria-label="Закрити"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       <div class="welcome__scroll">
       <div class="welcome__hero">
@@ -5881,25 +5830,10 @@ function openWelcome() {
   const list = el.querySelector('.welcome__cities');
   const stores = el.querySelector('.welcome__stores');
   const sorted = [...state.cities].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
-  // «Цінник»: «товарів у <мережі>» (уся мережа — унікальні товари в усіх наших містах, data/chains/counts.json,
-  // будує scraper/chain-counts.js) і «мереж у місті» — для вибраних у вікні міста й магазину.
-  const paintStats = () => {
-    if (!SKIN || !MULTI_CHAIN) return;
-    const val = el.querySelector('[data-w-goods]');
-    el.querySelector('[data-w-chains]').textContent = chainsIn(slug).filter((c) => c !== 'thrash').length;
-    el.querySelector('[data-w-goods-label]').textContent = `товарів у ${CHAINS[chain]}`;
-    const want = chain;
-    chainCounts().then((c) => {
-      if (chain !== want) return;
-      const v = c[want] ?? null;
-      val.textContent = v == null ? '—' : v.toLocaleString('uk');
-    });
-  };
   const paintStores = () => {
     if (!MULTI_CHAIN) return;
     if (!chainsIn(slug).includes(chain)) chain = 'atb';
-    stores.innerHTML = `${SKIN ? '<div class="ts-welcome__step">02 / ОСНОВНИЙ МАГАЗИН</div>' : '<h3>Ваш основний магазин</h3>'}<div class="store-grid" role="group" aria-label="Магазин">${storeCards(slug, chain)}</div>`;
-    paintStats();
+    stores.innerHTML = `<h3>Ваш основний магазин</h3><div class="store-grid" role="group" aria-label="Магазин">${storeCards(slug, chain)}</div>`;
   };
   const paint = (center) => {
     const words = norm(q.value).split(/\s+/).filter(Boolean);
@@ -5940,7 +5874,6 @@ function openWelcome() {
     if (!b) return;
     chain = b.dataset.chain;
     for (const x of stores.querySelectorAll('[data-chain]')) x.setAttribute('aria-pressed', x === b);
-    paintStats();
   };
   el.querySelector('.welcome__close').onclick = () => close(false);
   el.querySelector('.welcome__go').onclick = () => close(true);
@@ -5951,10 +5884,206 @@ function openWelcome() {
   paintStores();
   el.querySelector('.welcome__go').focus({ preventScroll: true });
 }
+// «Цінник»: вітальне вікно у двох виглядах. Який показувати всім — welcome.json у сховищі даних ({ "v": "example" | "short" }),
+// перемикає пульт (вкладка «Стан»). Немає файлу чи мережі — стандартний.
+//   example — стандартний: справжній товар, у якого знижка на цінику значно більша за чесну, поряд — місто й магазин;
+//   short — додатковий: «Моє місто — … Мій магазин — …» одним коротким вікном.
+const WELCOME_BIG = ['kyiv', 'dnipro', 'kharkiv', 'odesa', 'lviv', 'zaporizhzhia'];
+const WELCOME_CAN = [
+  ['Історія ціни', 'на графіку'],
+  ['Перевірка акцій', 'на чесність'],
+  ['Порівняння', 'магазинів і міст'],
+];
+let welcomeKindP;
+const welcomeKind = () =>
+  (welcomeKindP ||= Promise.race([
+    fetch(`${DATA}welcome.json`, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({})),
+    new Promise((r) => setTimeout(r, 1500, {})),
+  ]).then((d) => (d?.v === 'short' ? 'short' : 'example')));
+// Приклад — щодня зі свіжих даних: продукти, «стара» ціна справжня, але знижка від мінімуму за 30 днів — кілька відсотків.
+function welcomeExample() {
+  let best = null;
+  let top = 0;
+  for (const p of tsPool()) {
+    const w = TS_TASTY[p.group];
+    if (!w || p.cond || !p.img || !p.oldPrice || !p.min30 || !p.min30At || isAdult(p) || isInflated(p.oldPrice, p.regular) || p.price < 30 || p.price > 600) continue;
+    const real = honestPct(p);
+    const claimed = Math.round(discount(p) * 100);
+    if (real < 1 || real > 10 || claimed < 30) continue;
+    const s = (claimed - real) * w;
+    if (s > top) [top, best] = [s, { p, real, claimed }];
+  }
+  return best;
+}
+function welcomeGraph(p, hist) {
+  const end = state.meta.updated;
+  const pts = hist.filter((h) => h[1] != null && h[0] <= end);
+  if (pts.length < 2) return '';
+  const from = Math.max(parseDate(pts[0][0]), parseDate(end) - 75 * DAY);
+  const prices = pts.map((h) => h[1]);
+  const [lo, hi] = [Math.min(...prices, p.min30), Math.max(...prices)];
+  if (hi <= lo) return '';
+  const x = (d) => 8 + (Math.max(0, parseDate(d) - from) / (parseDate(end) - from)) * 414;
+  const y = (v) => 12 + ((hi - v) / (hi - lo)) * 66;
+  const line = pts.map(([d, v], i) => (i ? `H${x(d).toFixed(1)}V${y(v).toFixed(1)}` : `M${x(d).toFixed(1)} ${y(v).toFixed(1)}`)).join('');
+  const minX = Math.min(x(p.min30At), 200);
+  return `<path class="ts-w__min" d="M8 ${y(p.min30).toFixed(1)}H422"/><path class="ts-w__line" d="${line}H422"/><circle cx="422" cy="${y(p.price).toFixed(1)}" r="6"/>
+    <text x="${minX.toFixed(1)}" y="104">${fmtPrice(p.min30)} було ${dayMonth(p.min30At)}</text><text x="428" y="104" text-anchor="end">${fmtPrice(p.price)} зараз</text>`;
+}
+const welcomeCan = () => `<div class="ts-w__can">${WELCOME_CAN.map(([t, d]) => `<span><b>${t}</b> ${d}</span>`).join('')}</div>`;
+function openSkinWelcome(kind) {
+  document.querySelector('.welcome')?.remove();
+  let slug = state.city.slug;
+  let chain = state.chain;
+  const short = kind === 'short';
+  const ex = short ? null : welcomeExample();
+  const cityAt = (s) => state.cities.find((c) => c.slug === s);
+  const big = WELCOME_BIG.map(cityAt).filter(Boolean);
+  const sorted = [...state.cities].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+  const brand = `<div class="ts-w__brand">${FROG_SVG}<b>Жаба</b></div>`;
+  const down = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const cross = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const chips = '<div class="ts-w__chips" role="group" aria-label="Найбільші міста"></div>';
+  const cityBtn = (inner) => `<button type="button" class="ts-w__city" aria-haspopup="dialog" aria-expanded="false">${inner}</button>`;
+  const el = document.createElement('div');
+  el.className = `welcome ts-welcome ts-w ts-w--${short ? 'short' : 'example'}`;
+  el.innerHTML = `<div class="ts-w__box" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+      <button type="button" class="ts-w__close welcome__close" aria-label="Закрити">${cross}</button>
+      <div class="ts-w__scroll">${
+        short
+          ? `${brand}<h2 id="welcomeTitle" class="ts-w__sr">Оберіть місто й магазин</h2>
+        <div class="ts-w__say"><span>Моє місто —</span>${cityBtn(`<b data-w-city></b>${down}`)}</div>${chips}
+        <div class="ts-w__say"><span>Мій магазин —</span><div class="ts-w__seg" role="group" aria-label="Магазин"></div></div>
+        <button type="button" class="btn btn--primary welcome__go">Показати ціни</button>${welcomeCan()}`
+          : `<section class="ts-w__demo">${brand}${
+              ex
+                ? `<h2 id="welcomeTitle">На цінику −${ex.claimed}%. А насправді?</h2>
+          <div class="ts-w__card"><div class="ts-w__item"><img src="${esc(ex.p.img)}" alt=""><div><span>${esc(ex.p.name)}</span><b>${fmtPrice(ex.p.price)}</b><s>${fmtPrice(ex.p.oldPrice)}</s><small>${esc(CHAINS[chainOf(ex.p)])}</small></div></div>
+            <svg class="ts-w__graph" viewBox="0 0 430 110" role="img" aria-label="Графік ціни: найнижча за 30 днів до акції — ${fmtPrice(ex.p.min30)}, зараз — ${fmtPrice(ex.p.price)}"></svg></div>
+          <div class="ts-w__vs"><div>Знижка на цінику<b>−${ex.claimed}%</b></div><div class="is-bad">Чесна знижка<b>−${ex.real}%</b></div></div>`
+                : `<h2 id="welcomeTitle">Стежимо за цінами й перевіряємо, чи чесні акції</h2>${welcomeCan()}`
+            }</section>
+        <section class="ts-w__set"><div><p class="ts-w__label">Ваше місто</p>${cityBtn(`<svg viewBox="0 0 24 24" aria-hidden="true">${PIN}</svg><b data-w-city></b><em>Змінити</em>`)}${chips}</div>
+          <div><p class="ts-w__label">Основний магазин</p><div class="ts-w__stores store-grid" role="group" aria-label="Магазин"></div></div>
+          <button type="button" class="btn btn--primary welcome__go">${ex ? 'Перевірити свої товари' : 'Показати ціни'}</button></section>`
+      }</div>
+    </div>
+    <div class="ts-w__pop" role="dialog" aria-label="Вибір міста" hidden>
+      <div class="ts-w__pophead"><b>Ваше місто</b><button type="button" class="ts-w__close" data-w-popclose aria-label="Закрити список міст">${cross}</button></div>
+      <label class="place__search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="Знайти місто" autocomplete="off" aria-label="Знайти місто"></label>
+      <div class="ts-w__cities"></div>
+    </div>`;
+  document.body.append(el);
+  document.documentElement.classList.add('is-welcome');
+  const $w = (s) => el.querySelector(s);
+  const [cityEl, pop, q, list, stores] = ['.ts-w__city', '.ts-w__pop', 'input', '.ts-w__cities', short ? '.ts-w__seg' : '.ts-w__stores'].map($w);
+
+  const cityRow = (c) => `<button type="button" class="place__city" data-slug="${c.slug}" aria-pressed="${c.slug === slug}">${esc(c.name)}</button>`;
+  const paintCities = () => {
+    const words = norm(q.value).split(/\s+/).filter(Boolean);
+    const shown = sorted.filter((c) => words.every((w) => norm(c.name).includes(w)));
+    list.innerHTML = words.length
+      ? shown.map(cityRow).join('') || '<p class="note">Такого міста немає</p>'
+      : `<p class="ts-w__group">Найбільші міста</p>${big.map(cityRow).join('')}<p class="ts-w__group">Усі міста</p>${sorted.map(cityRow).join('')}`;
+    list.scrollTop = 0;
+  };
+  const paint = () => {
+    const here = chainsIn(slug);
+    if (!here.includes(chain)) chain = 'atb';
+    $w('[data-w-city]').textContent = cityAt(slug)?.name || '';
+    $w('.ts-w__chips').innerHTML = big.map((c) => `<button type="button" data-slug="${c.slug}" aria-pressed="${c.slug === slug}">${esc(c.name)}</button>`).join('');
+    // На основному сайті мережу, якої в місті немає, показуємо сірою; у копії з усіма мережами їх було б забагато.
+    const none = TEST_COPY ? [] : Object.keys(CHAINS).filter((c) => !here.includes(c) && state.chainCities[c]);
+    stores.classList.toggle('is-many', here.length + none.length > 2);
+    stores.innerHTML = short
+      ? here.map((c) => `<button type="button" data-chain="${c}" aria-pressed="${c === chain}">${esc(CHAINS[c])}</button>`).join('') + none.map((c) => `<button type="button" disabled title="У цьому місті немає">${esc(CHAINS[c])}</button>`).join('')
+      : storeCards(slug, chain) +
+        none.map((c) => `<button type="button" class="store-card" disabled><span class="store-card__mark chain--${c}" aria-hidden="true">${esc(CHAINS[c].slice(0, 2))}</span><span class="store-card__text"><b>${esc(CHAINS[c])}</b><small>у цьому місті немає</small></span></button>`).join('');
+  };
+  const popToggle = (open) => {
+    pop.hidden = !open;
+    cityEl.setAttribute('aria-expanded', open);
+    if (!open) return cityEl.focus({ preventScroll: true });
+    q.value = '';
+    paintCities();
+    // На телефоні список на весь екран (skin-tsinnyk.css); на комп'ютері — під кнопкою, але в межах вікна браузера.
+    const r = cityEl.getBoundingClientRect();
+    pop.style.setProperty('--x', `${Math.min(r.left, innerWidth - 356)}px`);
+    pop.style.setProperty('--y', `${Math.max(12, Math.min(r.bottom + 6, innerHeight - 432))}px`);
+    if (matchMedia('(hover: hover)').matches) q.focus({ preventScroll: true });
+    else pop.querySelector('[data-w-popclose]').focus({ preventScroll: true });
+  };
+  const pick = (s) => {
+    slug = s;
+    paint();
+  };
+  const close = (apply) => {
+    store.set('welcomed', '1');
+    el.remove();
+    document.documentElement.classList.remove('is-welcome');
+    removeEventListener('keydown', onKey);
+    if (apply) setPlace(slug, chain);
+  };
+  const onKey = (e) => {
+    if (e.key !== 'Escape') return;
+    if (pop.hidden) close(false);
+    else popToggle(false);
+  };
+  addEventListener('keydown', onKey);
+  q.oninput = paintCities;
+  q.onkeydown = (e) => {
+    const first = q.value.trim() && list.querySelector('[data-slug]');
+    if (e.key !== 'Enter' || !first) return;
+    e.preventDefault();
+    pick(first.dataset.slug);
+    popToggle(false);
+  };
+  el.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!pop.hidden && !e.target.closest('.ts-w__pop')) return popToggle(false);
+    if (e.target === el) return close(false);
+    if (!b) return;
+    if (b === cityEl) return popToggle(true);
+    if ('wPopclose' in b.dataset) return popToggle(false);
+    if (b.dataset.slug) {
+      const inPop = !!b.closest('.ts-w__pop');
+      const s = b.dataset.slug;
+      pick(s);
+      if (inPop) popToggle(false);
+      else $w(`.ts-w__chips [data-slug="${s}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (b.dataset.chain) {
+      chain = b.dataset.chain;
+      for (const x of stores.querySelectorAll('[data-chain]')) x.setAttribute('aria-pressed', x === b);
+      return;
+    }
+    if (b.classList.contains('welcome__close')) close(false);
+    else if (b.classList.contains('welcome__go')) close(true);
+  };
+  paint();
+  if (ex) {
+    $w('.ts-w__item img').onerror = (e) => e.target.remove();
+    const graph = $w('.ts-w__graph');
+    loadHistory(ex.p.id, state.city.slug, chainOf(ex.p))
+      .then((h) => welcomeGraph(ex.p, h))
+      .catch(() => '')
+      .then((svg) => (svg ? (graph.innerHTML = svg) : graph.remove()));
+  }
+  $w('.welcome__go').focus({ preventScroll: true });
+}
+async function openWelcome(kind) {
+  if (!SKIN) return openPlainWelcome();
+  openSkinWelcome(kind || (await welcomeKind()));
+}
 // Вітальне вікно відкривається з панелі розробника (?dev=<пароль>) — кнопки в шапці немає.
 
 // На сторінці товару для пошуковиків (/p/<id>/) у #app уже є текст про товар — лишаємо його, поки не намалюється сама сторінка.
 if (!app.querySelector('.seo')) app.innerHTML = skeleton();
+if (!store.get('welcomed') && !store.get('city') && SKIN) welcomeKind(); // наперед, щоб вікно не чекало
 loadCities()
   .then(loadData)
   .then(() => {

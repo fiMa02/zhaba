@@ -5,8 +5,6 @@
 :root[data-ny] .ny-hat { transform-origin: 46px 6px; }
 :root[data-ny] .logo:hover .ny-hat { animation: ny-wobble .6s ease-in-out; }
 @keyframes ny-wobble { 30% { transform: rotate(-8deg); } 65% { transform: rotate(5deg); } }
-/* Вітальне вікно: місце для ковпака, щоб він не закривав рядок над назвою */
-:root[data-ny] .ts-welcome__brand { margin-top: 22px; }
 
 /* ---------- Шапка сайту: ледь помітні сніжинки. Під напівпрозорим кольором шапки — суцільне тло, щоб сніг із тла крізь неї не просвічував ---------- */
 :root[data-ui=tsinnyk][data-ny] .top {
