@@ -92,15 +92,48 @@ const history = (city, id) => {
   return histCache.get(key)[id] || [];
 };
 
-// Перевірка акції (спрощено, як «⚠ Завищені акції» на сайті): ціна перед поточною акцією нижча за «ціну до знижки».
+// Магазин часом день-два тримає акційну ціну без «було» (або знижує на день без позначки акції) — така коротка ціна
+// не звичайна. Скільки днів поспіль трималась ціна запису j (сусідні записи з тією ж ціною без акції — разом).
+const SHORT_DAYS = 3;
+function heldDays(hist, j) {
+  const same = (k) => hist[k] && hist[k][1] === hist[j][1] && hist[k][2] == null;
+  let a = j;
+  let b = j;
+  while (same(a - 1)) a--;
+  while (same(b + 1)) b++;
+  return b + 1 < hist.length ? (Date.parse(hist[b + 1][0]) - Date.parse(hist[a][0])) / 86400000 : Infinity;
+}
+// Індекс запису, з якого почалась поточна акція (разом із першими днями за тією ж ціною ще без «було»).
+function saleStart(hist) {
+  let s = hist.length - 1;
+  while (s > 0 && (hist[s - 1][2] != null || hist[s - 1][1] == null)) s--;
+  const price = hist[s]?.[1];
+  if (s > 0 && hist[s - 1][1] === price && heldDays(hist, s - 1) <= SHORT_DAYS) while (s > 0 && hist[s - 1][1] === price && hist[s - 1][2] == null) s--;
+  return s;
+}
+// Перевірка акції — ті самі правила, що saleVerdict у site/app.js (і minBeforeSale у збирачі): звичайна (base) і найнижча
+// (min) ціни за 30 днів до початку поточної акції; знижка «чесна», якщо вона — щонайменше 3/4 обіцяної.
 function saleCheck(hist, price, oldPrice) {
-  let i = hist.length - 1;
-  while (i >= 0 && hist[i][2] != null) i--;
-  for (; i >= 0; i--) if (hist[i][1] != null) break;
-  if (i < 0) return null;
-  const ref = hist[i][1];
-  if (ref < oldPrice - 0.01) return { fake: true, ref, real: Math.round((1 - price / ref) * 100) };
-  return { fake: false, ref };
+  const s = saleStart(hist);
+  const from = Date.parse(hist[s]?.[0]) - 30 * 86400000;
+  let min = null;
+  let base = null;
+  let minAt = null;
+  let regular = null;
+  for (let j = 0; j < s; j++) {
+    const [date, v, old] = hist[j];
+    if (v == null) continue;
+    if (old == null) regular = v;
+    if (Date.parse(hist[j + 1][0]) <= from) continue;
+    if (min == null || v <= min) [min, minAt] = [v, date];
+    if (old == null && heldDays(hist, j) > SHORT_DAYS && (base == null || v < base)) base = v;
+  }
+  base ??= regular ?? min;
+  if (base == null) return null;
+  const off = (ref) => Math.round((1 - price / ref) * 100);
+  const fair = (v) => v > 0 && v >= off(oldPrice) * 0.75;
+  const kind = !fair(off(base)) ? 'bad' : min != null && !fair(off(min)) ? 'usual' : 'ok';
+  return { kind, base, min, minAt, real: off(base) };
 }
 
 // Висновок про акцію (check — з saleCheck) і рядок «Ціну відстежуємо з…» — спільні для сторінок АТБ і Сільпо.
@@ -108,9 +141,11 @@ function verdictBox(price, old, check) {
   if (!old) return '';
   const off = Math.round((1 - price / old) * 100);
   if (!check) return `<p class="seo-box">Акція: −${off}% від ${grn(old)}. Історії до акції ще замало, щоб її перевірити.</p>`;
-  return check.fake
-    ? `<p class="seo-box seo-box--warn"><b>⚠ Ціну до знижки завищено.</b> Перед акцією товар коштував ${grn(check.ref)}, а не ${grn(old)}: реальна знижка — ${check.real > 0 ? `${check.real}%` : 'відсутня'}, а не ${off}%.</p>`
-    : `<p class="seo-box seo-box--good"><b>✓ Чесна знижка.</b> Перед акцією товар коштував ${grn(check.ref)} — знижка −${off}% справжня.</p>`;
+  if (check.kind === 'bad')
+    return `<p class="seo-box seo-box--warn"><b>⚠ Завищено.</b> Обіцяють −${off}%, але за 30 днів до акції звичайна ціна була від ${grn(check.base)}: ${check.real > 0 ? `насправді знижка −${check.real}%` : 'насправді не дешевше'}.</p>`;
+  if (check.kind === 'usual')
+    return `<p class="seo-box"><b>🔁 Звично.</b> Знижка від звичайної ціни справжня (−${check.real}%), але з ${fmtDate(check.minAt)} товар уже коштував ${grn(check.min)}. Можна не поспішати.</p>`;
+  return `<p class="seo-box seo-box--good"><b>✓ Чесно.</b> Знижка −${check.real}% справжня${check.min != null ? `: за 30 днів до акції дешевше за ${grn(check.min)} не було` : ''}.</p>`;
 }
 function historyFact(hist) {
   const seen = hist.filter((h) => h[1] != null).map((h) => h[1]);
