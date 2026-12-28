@@ -691,7 +691,7 @@ function openFeedback() {
   (form.name.value ? form.message : form.name).focus();
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#fbLink')) {
+  if (e.target.closest('a[href="#/feedback"]')) {
     e.preventDefault();
     openFeedback();
   }
@@ -5746,6 +5746,11 @@ function trackView(m) {
 }
 
 function route(e) {
+  // Відгук — вікно, а не сторінка: адреса #/feedback (посилання ззовні, нова вкладка) відкриває його поверх головної.
+  if (location.hash === '#/feedback') {
+    history.replaceState(null, '', location.pathname + location.search);
+    openFeedback();
+  }
   const from = e?.oldURL ? pageKey(new URL(e.oldURL).hash) : null;
   if (from && !from.startsWith('#/p/')) {
     scrollMemo.set(from, scrollY);
