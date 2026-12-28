@@ -56,6 +56,9 @@ jobs:
             if [ -f test-src/site/ny.js ]; then cp test-src/site/ny.js site/test/; fi
             sed -i -E "s#(['\`])data/#\1../data/#g" site/test/app.js
           fi
+      # Розмір опублікованого сайту — size.json; його показує пульт (GitHub Pages дозволяє до 1 ГБ).
+      - name: Розмір сайту
+        run: find site -type f -printf '%s\n' | awk -v at="$(date -u +%FT%TZ)" '{ s += $1 } END { printf "{\"bytes\":%d,\"files\":%d,\"at\":\"%s\"}\n", s, NR, at }' > size.json && mv size.json site/size.json
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
