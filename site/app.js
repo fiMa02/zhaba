@@ -38,41 +38,36 @@ const discount = (p) => (p.oldPrice ? 1 - p.price / p.oldPrice : 0);
 // «Найнижча ціна за N днів»: скільки днів ціна не опускалась нижче поточної (lowFrom рахує парсер); показуємо від тижня.
 const LOW_MIN_DAYS = 7;
 const lowDays = (p) => (p.lowFrom ? Math.round((parseDate(state.meta.updated) - parseDate(p.lowFrom)) / DAY) : 0);
-// Чесна знижка — відносно найнижчої ціни за 30 днів до акції (min30), а не «ціни до знижки».
-const honestPct = (p) => (p.oldPrice && p.min30 ? pct(p.price, p.min30) : null);
-const dishonest = (p) => honestPct(p) != null && honestPct(p) < Math.round(discount(p) * 100) - 2;
-// Вердикт акції: 'ok' — знижка чесна (розбіжність до 2 п.п.); 'mild' — прикрашена: заявлена знижка більша,
-// але реальна все одно не менша за 3/4 заявленої (−53% на цінику, −44% насправді); 'bad' — завищена.
-// Реальна — від мінімуму за 30 днів, а якщо «ціну до знижки» завищено — ще й від звичайної ціни перед акцією.
-const MILD_SHARE = 0.75;
+// Перевірка знижки — дві ціни за 30 днів до акції: звичайна (найнижча без акцій, base30; немає поля — вона ж regular)
+// і найнижча взагалі, разом із попередніми акціями (min30).
+const basePrice = (p) => p.base30 ?? p.regular ?? p.min30 ?? null;
+const claimedPct = (p) => Math.round(discount(p) * 100);
+// Скільки знижено насправді — від звичайної ціни; null — історії до акції ще немає.
+const realPct = (p) => (p.oldPrice && basePrice(p) ? pct(p.price, basePrice(p)) : null);
+// Печатка: 'ok' — «Чесно»: знижка від обох цін — щонайменше 3/4 обіцяної; 'usual' — «Звично»: від звичайної ціни справжня,
+// але схожа ціна за ці 30 днів уже була на акції; 'bad' — «Завищено»: і від звичайної ціни менша за 3/4 обіцяної.
+const FAIR_SHARE = 0.75;
+const STAMP = { ok: 'ЧЕСНО', usual: 'ЗВИЧНО', bad: 'ЗАВИЩЕНО' };
 function saleVerdict(p) {
-  if (!p.oldPrice) return null;
-  const inflated = isInflated(p.oldPrice, p.regular);
-  let real = honestPct(p);
-  if (inflated) real = real == null ? pct(p.price, p.regular) : Math.min(real, pct(p.price, p.regular));
+  const real = realPct(p);
   if (real == null) return null;
-  const claimed = Math.round(discount(p) * 100);
-  if (!inflated && real >= claimed - 2) return 'ok';
-  return real > 0 && real >= claimed * MILD_SHARE ? 'mild' : 'bad';
+  const fair = (v) => v > 0 && v >= claimedPct(p) * FAIR_SHARE;
+  if (!fair(real)) return 'bad';
+  return p.min30 && !fair(pct(p.price, p.min30)) ? 'usual' : 'ok';
 }
+const signedPct = (v) => (v > 0 ? `−${v}%` : v < 0 ? `+${-v}%` : '0%');
 const dayMonth = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
-// Позначка на картці, коли знижка менша за заявлену: мінімум був на попередній акції — «повторна акція»,
-// звичайною ціною — реальна знижка, а якщо ціна не нижча за мінімум — так і кажемо.
-function honestTag(p) {
-  const h = honestPct(p);
-  const title = `Найнижча ціна за 30 днів до акції — ${fmtPrice(p.min30)} грн${p.min30At ? ` (${fmtDate(parseDate(p.min30At))}${p.min30Sale ? ', на акції' : ''})` : ''}`;
-  const text = p.min30Sale
-    ? `<span>🔁 повторна акція:</span> <span>було ${fmtPrice(p.min30)}${p.min30At ? ` (${dayMonth(p.min30At)})` : ''}</span>`
-    : h > 0
-      ? `⚠ реальна знижка −${h}%`
-      : '⚠ не дешевше, ніж до акції';
-  return `<span class="tag tag--warn tag--wrap" title="${title}">${text}</span>`;
+// Позначка на картці — лише для завищених; «Звично» видно на сторінці товару (плитки були б ними переповнені).
+function badTag(p) {
+  const real = realPct(p);
+  return `<span class="tag tag--warn tag--wrap" title="Обіцяють −${claimedPct(p)}%, але за 30 днів до акції звичайна ціна була від ${fmtPrice(basePrice(p))} грн">⚠ ${real > 0 ? `насправді −${real}%` : 'не дешевше, ніж до акції'}</span>`;
 }
 const lowTag = (p) =>
   lowDays(p) >= LOW_MIN_DAYS
     ? `<span class="tag tag--low" title="Нижчої ціни не було з ${fmtDate(parseDate(p.lowFrom))}">★ найнижча за ${lowDays(p)} дн.</span>`
     : '';
-const inflation = (p) => (isInflated(p.oldPrice, p.regular) ? p.oldPrice / p.regular - 1 : 0);
+// На скільки «було» на цінику вище за звичайну ціну (лише для завищених).
+const inflation = (p) => (saleVerdict(p) === 'bad' ? p.oldPrice / basePrice(p) - 1 : 0);
 
 // ---------- Ціна за кг / л / шт ----------
 // Кількість беремо з назви: «0,5 кг», «170мл», «4х115 г», «(76 ф/п х 2г)», «200+100 мл», «30 шт».
@@ -2590,7 +2585,7 @@ function filtered() {
       (!filters.cat || p.category === filters.cat) &&
       (!filters.sale || p.oldPrice) &&
       (!filters.card || state.chain !== 'atb' || p.cardPrice) &&
-      (!filters.inflated || inflation(p) > 0) &&
+      (!filters.inflated || saleVerdict(p) === 'bad') &&
       (!filters.local || (!p.from && !p.out)) &&
       // Тютюн — без добірок «Акції» і «Завищені ціни до знижки».
       (!(filters.sale || filters.inflated || filters.honest) || !isTobacco(p)) &&
@@ -2626,12 +2621,7 @@ function card(p, from, extra = '') {
   const sale = p.oldPrice ? `<span class="badge">−${Math.round(discount(p) * 100)}%</span>` : '';
   // «★ найнижча за N дн.» на плитці не показуємо (лише на сторінці товару) — плитки нею переповнені.
   let flags = '';
-  if (isInflated(p.oldPrice, p.regular)) {
-    flags += `<span class="tag tag--warn" title="Перед акцією було ${fmtPrice(p.regular)} грн — ціну до знижки завищено">⚠ до акції ${fmtPrice(p.regular)}</span>`;
-  } else if (dishonest(p) && !p.min30Sale) {
-    // «Повторну акцію» на плитці не показуємо (лише на сторінці товару) — плитки нею переповнені.
-    flags += honestTag(p);
-  }
+  if (saleVerdict(p) === 'bad') flags += badTag(p);
   if (from != null && Math.abs(p.price - from) > 0.004) {
     const up = p.price > from;
     flags += `<span class="tag tag--${up ? 'up' : 'down'}" title="Попередня ціна ${fmtPrice(from)} грн">${up ? '↑' : '↓'} було ${fmtPrice(from)}</span>`;
@@ -2688,8 +2678,8 @@ function todayData() {
     ['up', '↑ Подорожчало', rows.filter((r) => r.c.to > r.c.from && !r.c.fromOld && !r.c.toOld).sort((a, b) => pctChange(b.c) - pctChange(a.c))],
     // Акція з'явилась або змінились її умови (інша акційна ціна) — від найбільшої знижки.
     ['sale', '% Нові акції', rows.filter((r) => r.kind === 'sale' || (r.c.fromOld && r.c.toOld)).sort((a, b) => discount(b.p) - discount(a.p))],
-    // Нові акції, де ціна не нижча (з допуском), ніж на попередній акції за 30 днів до цієї.
-    ['repeat', '🔁 Повторні акції', rows.filter((r) => (r.kind === 'sale' || (r.c.fromOld && r.c.toOld)) && r.p.min30Sale && dishonest(r.p)).sort((a, b) => discount(b.p) - discount(a.p))],
+    // Нові акції з печаткою «Звично»: схожа ціна вже була на акції за 30 днів до цієї.
+    ['repeat', '🔁 Повторні акції', rows.filter((r) => (r.kind === 'sale' || (r.c.fromOld && r.c.toOld)) && saleVerdict(r.p) === 'usual').sort((a, b) => discount(b.p) - discount(a.p))],
     // Акція закінчилась і ціна змінилась (зазвичай повернулась до звичайної) — від найбільшої колишньої знижки.
     ['saleEnd', '⌛ Акція закінчилась', rows.filter((r) => r.kind === 'saleEnd' && r.c.to !== r.c.from && r.c.to <= r.c.fromOld).sort(bySaleWas)],
     // Після акції ціна вища, ніж «ціна до знижки» під час акції, — фактичне подорожчання. Від найбільшого.
@@ -2861,7 +2851,7 @@ if (DEV) {
   document.querySelector('.top').prepend(bar);
   fbCount();
 }
-// До 10 найбільших чесних знижок: стара ціна не завищена, і знижка від мінімуму за 30 днів — не менша за заявлену.
+// До 10 найбільших знижок із печаткою «Чесно».
 // Розділи з непродовольчими товарами сюди не беремо.
 const TS_NO_DEALS = new Set(['Дім, одяг і дозвілля', 'Товари для дому']);
 // Різноманіття: спершу по одному товару з кожної категорії (найбільша знижка в ній); якщо категорій
@@ -2880,8 +2870,8 @@ const TS_TASTY = {
 };
 function tsTasty(p) {
   const w = TS_TASTY[p.group];
-  if (!w || p.from || p.cond || !p.oldPrice || !p.img || !p.min30 || !(p.price > 0) || dishonest(p) || isInflated(p.oldPrice, p.regular)) return 0;
-  const h = honestPct(p);
+  if (!w || p.from || p.cond || !p.oldPrice || !p.img || !p.min30 || !(p.price > 0) || saleVerdict(p) !== 'ok') return 0;
+  const h = pct(p.price, p.min30);
   const d = h < 10 ? 0.2 : h < 20 ? 0.5 + (h - 10) * 0.035 : h <= 50 ? 1 - Math.abs(h - 35) / 75 : Math.max(0.4, 0.8 - (h - 50) * 0.03);
   const c = p.price < 15 ? 0.4 : p.price < 40 ? 0.75 : p.price <= 400 ? 1 : p.price <= 900 ? 0.8 : 0.55;
   return w * d * c;
@@ -2923,7 +2913,7 @@ function honestDeals() {
     return list;
   }
   const all = tsPool()
-    .filter((p) => !TS_NO_DEALS.has(p.group) && !isAdult(p) && p.oldPrice && p.img && honestPct(p) != null && !dishonest(p) && !isInflated(p.oldPrice, p.regular) && !p.from && !p.cond)
+    .filter((p) => !TS_NO_DEALS.has(p.group) && !isAdult(p) && p.oldPrice && p.img && saleVerdict(p) === 'ok' && !p.from && !p.cond)
     .sort((a, b) => discount(b) - discount(a));
   const list = [];
   const taken = new Map();
@@ -2967,7 +2957,6 @@ function skinHero(dir = 0) {
   tsSlide = Math.min(tsSlide, deals.length - 1);
   const p = deals[tsSlide];
   const [whole, cents] = fmtPrice(p.price).split(',');
-  const h = honestPct(p);
   const n = String(tsSlide + 1).padStart(2, '0');
   const total = String(deals.length).padStart(2, '0');
   return `<section class="ts-hero${dir ? ` ts-hero--${dir > 0 ? 'next' : 'prev'}` : ''}" id="tsHero" style="--ts-auto:${TS_AUTO}ms">
@@ -2984,12 +2973,12 @@ function skinHero(dir = 0) {
     <div class="ts-proto">
       <span class="ts-proto__h">ПРОТОКОЛ ПЕРЕВІРКИ</span>
       <div class="ts-proto__row"><span>Ціна зараз</span><span></span><b>${fmtPrice(p.price)}</b></div>
-      <div class="ts-proto__row"><span>«Стара» ціна</span><span></span><b>${fmtPrice(p.oldPrice)}</b></div>
-      <div class="ts-proto__row"><span>Мінімум за 30 днів</span><span></span><b>${fmtPrice(p.min30)}</b></div>
-      <div class="ts-proto__row"><span>Заявлена знижка</span><span></span><b>−${Math.round(discount(p) * 100)}%</b></div>
-      <div class="ts-proto__row"><span>Чесна знижка</span><span></span><b>−${h}%</b></div>
-      <p>«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.</p>
-      <span class="ts-stamp">ЧЕСНО</span>
+      <div class="ts-proto__row"><span>Звичайна ціна</span><span></span><b>${fmtPrice(basePrice(p))}</b></div>
+      <div class="ts-proto__row"><span>Найнижча за 30 днів</span><span></span><b>${fmtPrice(p.min30)}</b></div>
+      <div class="ts-proto__row"><span>Обіцяють</span><span></span><b>−${claimedPct(p)}%</b></div>
+      <div class="ts-proto__row"><span>Насправді</span><span></span><b>−${realPct(p)}%</b></div>
+      <p>${verdictText(p)}</p>
+      <span class="ts-stamp">${STAMP.ok}</span>
     </div>
     <div class="ts-dots" aria-label="Товар ${n} з ${total}">
       <button type="button" class="ts-dots__arrow" data-ts="-1" aria-label="Попередній товар"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -3193,7 +3182,7 @@ function tsSetFilters(patch) {
 }
 // Додаткові фільтри тестового режиму: лише чесні знижки, ціна від / до.
 function skinPass(p) {
-  if (filters.honest && !(p.oldPrice && !dishonest(p) && !isInflated(p.oldPrice, p.regular))) return false;
+  if (filters.honest && saleVerdict(p) !== 'ok') return false;
   const lo = parseFloat(String(filters.pmin || '').replace(',', '.'));
   const hi = parseFloat(String(filters.pmax || '').replace(',', '.'));
   if (lo > 0 && p.price < lo) return false;
@@ -3204,14 +3193,14 @@ function skinPass(p) {
 // ---------- «Цінник»: головна — «Жаба душить», чек кошика ----------
 function skinHome() {
   const fakes = tsPool()
-    .filter((p) => p.img && !isAdult(p) && isInflated(p.oldPrice, p.regular))
+    .filter((p) => p.img && !isAdult(p) && TS_TASTY[p.group] && saleVerdict(p) === 'bad' && p.oldPrice > basePrice(p))
     .sort((a, b) => inflation(b) - inflation(a))
     .slice(0, 3);
-  const nInflated = tsPool().filter((p) => inflation(p) > 0 && !isTobacco(p)).length;
+  const nInflated = tsPool().filter((p) => saleVerdict(p) === 'bad' && !isTobacco(p)).length;
   const fakesHtml = fakes.length
     ? `<section>
       <div class="ts-sec__head"><div><span class="ts-num">02 / ЖАБА ДУШИТЬ</span><h2 class="ts-h2">Знижки, що не знижки</h2></div>
-        <a href="#/all" class="ts-more" data-ts-inflated>Усі підозрілі акції · ${nInflated} →</a></div>
+        <a href="#/all" class="ts-more" data-ts-inflated>Усі завищені акції · ${nInflated} →</a></div>
       <div class="ts-fakes">${fakes
         .map(
           (p) => `<a class="ts-fake" href="#/p/${p.id}">
@@ -3220,7 +3209,7 @@ function skinHome() {
               <span class="ts-mono">${esc(CHAINS[chainOf(p)])}</span>
               <span class="ts-fake__name">${esc(p.name)}</span>
               <span class="ts-mono">На цінику «було»: <b class="ts-strike">${fmtPrice(p.oldPrice)}</b></span>
-              <span class="ts-mono">Насправді було: <b>${fmtPrice(p.regular)}</b></span>
+              <span class="ts-mono">За місяць до акції — від: <b>${fmtPrice(basePrice(p))}</b></span>
               <span class="ts-fake__gap">ЗАВИЩЕНО +${Math.round(inflation(p) * 100)}%</span>
             </span>
           </a>`,
@@ -3390,23 +3379,21 @@ function skinProduct(p) {
   // Протокол перевірки замість рамки про чесну знижку.
   if (p.oldPrice) {
     const box = prod.querySelector('.ok-box, .warn-box');
-    const inflated = isInflated(p.oldPrice, p.regular);
-    const verdict = saleVerdict(p) || (inflated || dishonest(p) ? 'bad' : 'ok');
-    const bad = verdict !== 'ok';
-    const h = honestPct(p);
+    const verdict = saleVerdict(p);
+    const real = realPct(p);
     const row = (k, v, cls = '') => (v == null ? '' : `<div class="ts-proto__row"><span>${k}</span><span></span><b class="${cls}">${v}</b></div>`);
     const proto = document.createElement('div');
-    proto.className = `ts-proto${bad ? ` ts-proto--${verdict}` : ''}`;
+    proto.className = `ts-proto${verdict && verdict !== 'ok' ? ` ts-proto--${verdict}` : ''}`;
     proto.innerHTML = `<span class="ts-proto__h">ПРОТОКОЛ ПЕРЕВІРКИ</span>
       ${row('Ціна зараз', fmtPrice(p.price))}
       ${row('На цінику «було»', fmtPrice(p.oldPrice))}
-      ${row('Звичайна ціна до акції', p.regular ? fmtPrice(p.regular) : null, inflated ? 'ts-bad' : '')}
-      ${row('Мінімум за 30 днів', p.min30 ? fmtPrice(p.min30) : null)}
+      ${row('Звичайна ціна', verdict ? fmtPrice(basePrice(p)) : null, verdict === 'bad' ? 'ts-bad' : '')}
+      ${row('Найнижча за 30 днів', p.min30 ? fmtPrice(p.min30) : null, verdict === 'usual' ? 'ts-usual' : '')}
       ${row('Акція діє до', p.until ? fmtDate(parseDate(p.until), false) : null)}
-      ${row('Заявлена знижка', tsPct(p))}
-      ${row('Чесна знижка', h == null ? null : h > 0 ? `−${h}%` : h < 0 ? `+${-h}%` : '0%', { ok: 'ts-good', mild: 'ts-mild', bad: 'ts-bad' }[verdict])}
-      ${box ? `<p>${box.querySelector('span')?.innerHTML || ''}</p>` : `<p>${{ ok: '«Стара» ціна на цінику не вища за те, скільки товар реально коштував до акції.', mild: '«Стара» ціна на цінику трохи вища, ніж товар реально коштував до акції, але знижка все одно помітна.', bad: '«Стара» ціна на цінику вища, ніж товар реально коштував до акції.' }[verdict]}</p>`}
-      <span class="ts-stamp">${{ ok: 'ЧЕСНО', mild: 'ПРИКРАШЕНО', bad: 'ЗАВИЩЕНО' }[verdict]}</span>`;
+      ${row('Обіцяють', `−${claimedPct(p)}%`)}
+      ${row('Насправді', real == null ? null : signedPct(real), { ok: 'ts-good', usual: 'ts-usual', bad: 'ts-bad' }[verdict])}
+      <p>${verdictText(p)}</p>
+      ${verdict ? `<span class="ts-stamp">${STAMP[verdict]}</span>` : ''}`;
     if (box) box.replaceWith(proto);
     else prod.querySelector('.product > div:last-child')?.append(proto);
   }
@@ -3417,7 +3404,7 @@ function skinProduct(p) {
     const same = state.products.filter((x) => x !== p && x.id !== p.id && x.category === p.category && x.img && !x.from && !x.out);
     const unit = p._per?.unit;
     const sim = [
-      ...same.filter((x) => x.oldPrice && !dishonest(x)).sort((a, b) => discount(b) - discount(a)),
+      ...same.filter((x) => x.oldPrice && saleVerdict(x) !== 'bad').sort((a, b) => discount(b) - discount(a)),
       ...same.filter((x) => !x.oldPrice).sort((a, b) => (unit ? (perIn(a, unit) ?? 1e9) - (perIn(b, unit) ?? 1e9) : a.price - b.price)),
     ].slice(0, 4);
     if (sim.length) {
@@ -4407,7 +4394,7 @@ function renderList() {
         ? `Штрихкод ${esc(q)} — «${esc(known)}», але ${MULTI_CHAIN ? `у мережах міста ${esc(state.city.name)}` : 'в АТБ'} такого товару не знайшлося.`
         : `Штрихкоду ${esc(q)} немає в нашому покажчику — це штрихкоди товарів ${TEST_COPY ? 'Сільпо та інших мереж' : 'Сільпо'}. АТБ штрихкодів не публікує: товар АТБ знаходимо за таким самим товаром ${TEST_COPY ? 'інших мереж' : 'Сільпо'}.`
       : filters.inflated
-        ? 'Акцій із завищеною «ціною до знижки» тут поки не виявлено'
+        ? 'Завищених акцій тут поки не виявлено'
         : 'Спробуйте іншу назву або приберіть фільтри';
     if (SKIN) {
       app.innerHTML = skinList([], `<div class="empty"><b>🔍</b>Нічого не знайдено<br><span class="note">${why}</span></div>`);
@@ -4513,21 +4500,20 @@ async function cityProduct(slug, id) {
 }
 
 let productSeq = 0;
-// Чесна знижка на сторінці товару. Якщо «ціну до знижки» вже завищено, а мінімум за 30 днів — та сама
-// звичайна ціна перед акцією, рамка нічого не додала б до попередження про завищену акцію.
+// Пояснення печатки одним-двома реченнями (протокол на сторінці товару й на головній).
+function verdictText(p) {
+  const verdict = saleVerdict(p);
+  const real = realPct(p);
+  if (!verdict) return 'Історії до акції ще замало, щоб перевірити знижку.';
+  if (verdict === 'ok') return p.min30 ? `За 30 днів до акції дешевше за <b>${fmtPrice(p.min30)} грн</b> не було.` : 'Знижка від звичайної ціни справжня.';
+  if (verdict === 'usual') return `Знижка справжня, але ${p.min30At ? `з ${dayMonth(p.min30At)}` : 'нещодавно'} уже було <b>${fmtPrice(p.min30)} грн</b>. Можна не поспішати.`;
+  const was = `За 30 днів до акції звичайна ціна була від <b>${fmtPrice(basePrice(p))} грн</b>`;
+  return real > 0 ? `${was}, тож знижка менша, ніж обіцяють.` : `${was}, тож зараз ${real < 0 ? 'дорожче' : 'не дешевше'}.`;
+}
 function honestBox(p) {
-  const h = honestPct(p);
-  if (h == null || (isInflated(p.oldPrice, p.regular) && p.min30 >= p.regular * 0.995)) return '';
-  const ok = !dishonest(p);
-  const mild = !ok && saleVerdict(p) === 'mild';
-  const when = p.min30At ? ` (${fmtDate(parseDate(p.min30At))})` : '';
-  const what = ok
-    ? `Найнижча ціна за 30 днів до акції — <b>${fmtPrice(p.min30)} грн</b>${when}. Знижка чесна: <b>−${h}%</b>.`
-    : p.min30Sale
-      ? `Повторна акція: ${p.min30At ? fmtDate(parseDate(p.min30At)) : 'нещодавно'} товар уже продавався на акції за <b>${fmtPrice(p.min30)} грн</b>. ${realDiscount(p.price, p.min30)}, а не ${Math.round(discount(p) * 100)}%.`
-      : `Найнижча ціна за 30 днів до акції — <b>${fmtPrice(p.min30)} грн</b>${when}. ${realDiscount(p.price, p.min30)}, а не ${Math.round(discount(p) * 100)}%.`;
-  const note = mild ? ' Знижку трохи прикрашено, але вона все одно помітна.' : '';
-  return `<p class="${ok ? 'ok-box' : mild ? 'warn-box warn-box--mild' : 'warn-box'}"><b>${ok ? '✓' : p.min30Sale ? '🔁' : mild ? '≈' : '⚠'}</b><span>${what}${note}</span></p>`;
+  const verdict = saleVerdict(p);
+  if (!verdict) return '';
+  return `<p class="${verdict === 'ok' ? 'ok-box' : verdict === 'usual' ? 'warn-box warn-box--mild' : 'warn-box'}"><b>${{ ok: '✓', usual: '🔁', bad: '⚠' }[verdict]}</b><span>Знижка насправді — <b>${signedPct(realPct(p))}</b>. ${verdictText(p)}</span></p>`;
 }
 
 // «Поділитися»: товар АТБ — посиланням на його статичну сторінку /p/<id>/ (гарне прев'ю в месенджерах, її бачить Google;
@@ -4660,11 +4646,6 @@ async function renderProduct(id, slug) {
 
   const hist = withMulti(await loadHistory(id, p.from, chainOf(p)), p);
   if (seq !== productSeq || !$('#chart')) return;
-  const cur = segments(hist, Infinity).at(-1);
-  if (p.oldPrice && cur?.inflated) {
-    $('#warn').innerHTML = `<p class="warn-box"><b>⚠</b><span>Ціну до знижки завищено: перед акцією товар коштував <b>${fmtPrice(cur.ref)} грн</b>, а не ${fmtPrice(p.oldPrice)} грн.
-      ${realDiscount(p.price, cur.ref)}, а не знижка ${pct(p.price, p.oldPrice)}%.</span></p>`;
-  }
   // Ціну відстежуємо менше тижня — замість графіка й статистики лише напис.
   const since = hist.length ? parseDate(hist[0][0]) : null;
   if (!since || parseDate(state.meta.updated) - since < 7 * DAY) {
@@ -5445,7 +5426,7 @@ async function renderCompare(el, p) {
   };
 }
 
-// Акцію вважаємо «завищеною», якщо ціна до знижки вища за звичайну ціну перед акцією (з допуском 0,5%).
+// На графіку: «ціна до знижки» вища за ціну просто перед акцією (з допуском 0,5%).
 const isInflated = (old, regular) => !!(old && regular && old > regular * 1.005);
 const pct = (a, b) => Math.round((1 - a / b) * 100);
 // «Реальна знижка» відносно ціни перед акцією; якщо ціна натомість зросла — так і кажемо.
@@ -5886,7 +5867,7 @@ function openPlainWelcome() {
 }
 // «Цінник»: вітальне вікно у двох виглядах. Який показувати всім — welcome.json у сховищі даних ({ "v": "example" | "short" }),
 // перемикає пульт (вкладка «Стан»). Немає файлу чи мережі — стандартний.
-//   example — стандартний: справжній товар, у якого знижка на цінику значно більша за чесну, поряд — місто й магазин;
+//   example — стандартний: справжній товар, у якого знижка на цінику значно більша за справжню, поряд — місто й магазин;
 //   short — додатковий: «Моє місто — … Мій магазин — …» одним коротким вікном.
 const WELCOME_BIG = ['kyiv', 'dnipro', 'kharkiv', 'odesa', 'lviv', 'zaporizhzhia'];
 const WELCOME_CAN = [
@@ -5902,16 +5883,16 @@ const welcomeKind = () =>
       .catch(() => ({})),
     new Promise((r) => setTimeout(r, 1500, {})),
   ]).then((d) => (d?.v === 'short' ? 'short' : 'example')));
-// Приклад — щодня зі свіжих даних: продукти, «стара» ціна справжня, але знижка від мінімуму за 30 днів — кілька відсотків.
+// Приклад — щодня зі свіжих даних: продукти з печаткою «Завищено», де обіцяють багато, а насправді — кілька відсотків.
 function welcomeExample() {
   let best = null;
   let top = 0;
   for (const p of tsPool()) {
     const w = TS_TASTY[p.group];
-    if (!w || p.cond || !p.img || !p.oldPrice || !p.min30 || !p.min30At || isAdult(p) || isInflated(p.oldPrice, p.regular) || p.price < 30 || p.price > 600) continue;
-    const real = honestPct(p);
-    const claimed = Math.round(discount(p) * 100);
-    if (real < 1 || real > 10 || claimed < 30) continue;
+    if (!w || p.cond || !p.img || !p.oldPrice || !p.base30At || isAdult(p) || p.price < 30 || p.price > 600 || saleVerdict(p) !== 'bad') continue;
+    const real = realPct(p);
+    const claimed = claimedPct(p);
+    if (real < 1 || claimed < 15) continue;
     const s = (claimed - real) * w;
     if (s > top) [top, best] = [s, { p, real, claimed }];
   }
@@ -5923,14 +5904,14 @@ function welcomeGraph(p, hist) {
   if (pts.length < 2) return '';
   const from = Math.max(parseDate(pts[0][0]), parseDate(end) - 75 * DAY);
   const prices = pts.map((h) => h[1]);
-  const [lo, hi] = [Math.min(...prices, p.min30), Math.max(...prices)];
+  const [lo, hi] = [Math.min(...prices, p.base30), Math.max(...prices)];
   if (hi <= lo) return '';
   const x = (d) => 8 + (Math.max(0, parseDate(d) - from) / (parseDate(end) - from)) * 414;
   const y = (v) => 12 + ((hi - v) / (hi - lo)) * 66;
   const line = pts.map(([d, v], i) => (i ? `H${x(d).toFixed(1)}V${y(v).toFixed(1)}` : `M${x(d).toFixed(1)} ${y(v).toFixed(1)}`)).join('');
-  const minX = Math.min(x(p.min30At), 200);
-  return `<path class="ts-w__min" d="M8 ${y(p.min30).toFixed(1)}H422"/><path class="ts-w__line" d="${line}H422"/><circle cx="422" cy="${y(p.price).toFixed(1)}" r="6"/>
-    <text x="${minX.toFixed(1)}" y="104">${fmtPrice(p.min30)} було ${dayMonth(p.min30At)}</text><text x="428" y="104" text-anchor="end">${fmtPrice(p.price)} зараз</text>`;
+  const minX = Math.min(x(p.base30At), 200);
+  return `<path class="ts-w__min" d="M8 ${y(p.base30).toFixed(1)}H422"/><path class="ts-w__line" d="${line}H422"/><circle cx="422" cy="${y(p.price).toFixed(1)}" r="6"/>
+    <text x="${minX.toFixed(1)}" y="104">${fmtPrice(p.base30)} було ${dayMonth(p.base30At)}</text><text x="428" y="104" text-anchor="end">${fmtPrice(p.price)} зараз</text>`;
 }
 const welcomeCan = () => `<div class="ts-w__can">${WELCOME_CAN.map(([t, d]) => `<span><b>${t}</b> ${d}</span>`).join('')}</div>`;
 function openSkinWelcome(kind) {
@@ -5961,8 +5942,8 @@ function openSkinWelcome(kind) {
               ex
                 ? `<h2 id="welcomeTitle">На цінику −${ex.claimed}%. А насправді?</h2>
           <div class="ts-w__card"><div class="ts-w__item"><img src="${esc(ex.p.img)}" alt=""><div><span>${esc(ex.p.name)}</span><b>${fmtPrice(ex.p.price)}</b><s>${fmtPrice(ex.p.oldPrice)}</s><small>${esc(CHAINS[chainOf(ex.p)])}</small></div></div>
-            <svg class="ts-w__graph" viewBox="0 0 430 110" role="img" aria-label="Графік ціни: найнижча за 30 днів до акції — ${fmtPrice(ex.p.min30)}, зараз — ${fmtPrice(ex.p.price)}"></svg></div>
-          <div class="ts-w__vs"><div>Знижка на цінику<b>−${ex.claimed}%</b></div><div class="is-bad">Чесна знижка<b>−${ex.real}%</b></div></div>`
+            <svg class="ts-w__graph" viewBox="0 0 430 110" role="img" aria-label="Графік ціни: звичайна за 30 днів до акції — від ${fmtPrice(ex.p.base30)}, зараз — ${fmtPrice(ex.p.price)}"></svg></div>
+          <div class="ts-w__vs"><div>Знижка на цінику<b>−${ex.claimed}%</b></div><div class="is-bad">Насправді<b>−${ex.real}%</b></div></div>`
                 : `<h2 id="welcomeTitle">Стежимо за цінами й перевіряємо, чи чесні акції</h2>${welcomeCan()}`
             }</section>
         <section class="ts-w__set"><div><p class="ts-w__label">Ваше місто</p>${cityBtn(`<svg viewBox="0 0 24 24" aria-hidden="true">${PIN}</svg><b data-w-city></b><em>Змінити</em>`)}${chips}</div>
