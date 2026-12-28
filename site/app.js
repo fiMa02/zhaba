@@ -1698,7 +1698,11 @@ document.addEventListener('click', (e) => {
 async function loadHistory(id, slug = state.city.slug, chain = 'atb') {
   const shard = String(id % SHARDS).padStart(2, '0');
   const key = `${chain}/${slug}/${shard}`;
-  if (!state.shards.has(key)) state.shards.set(key, fetch(`${chainDir(chain, slug)}/history/${shard}.json`).then((r) => r.json()));
+  if (!state.shards.has(key)) {
+    const load = fetch(`${chainDir(chain, slug)}/history/${shard}.json`).then((r) => r.json());
+    load.catch(() => state.shards.delete(key)); // збій мережі не запам'ятовуємо: наступне відкриття товару спробує знову
+    state.shards.set(key, load);
+  }
   return (await state.shards.get(key))[id] || [];
 }
 const cityName = (slug) => state.cities.find((c) => c.slug === slug)?.name || slug;
@@ -6131,6 +6135,80 @@ function maybeWelcome() {
 }
 // Вітальне вікно відкривається з панелі розробника (?dev=<пароль>) — кнопки в шапці немає.
 
+// ---------- Свіжі дані після повернення ----------
+// Сайт, відкритий з ярлика на телефоні, днями живе в пам'яті: повернення до нього — не нове завантаження. Тож щоразу, коли
+// сайт знову на екрані, звіряємо дату даних (meta.json) і версію сайту; є новіше — перезавантажуємо сторінку там, де людина
+// була (фільтри — у sessionStorage, прокрутку й кількість плиток повертає resumePlace). Так само, якщо дані не завантажились.
+const APP_V = Number(new URL(import.meta.url).searchParams.get('v')) || 0;
+const START = Date.now();
+let ready = false; // дані завантажено, сторінку показано
+let loadFailed = false;
+let freshAt = START;
+let freshTimer;
+const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(no, ms, new Error('час вийшов')))]);
+// Не перериваємо того, хто відкрив вікно чи вже щось пише (late — перевірка не одразу після повернення).
+const isBusy = (late) => !!document.querySelector('dialog[open], .is-welcome, .scanner') || (late && document.activeElement?.matches?.('input:not([type=checkbox]), textarea'));
+function reloadHere() {
+  try {
+    // Не частіше разу на хвилину — щоб сторінка ніколи не перезавантажувалась по колу.
+    if (Date.now() - Number(sessionStorage.getItem('reloadAt') || 0) < 60e3) return;
+    sessionStorage.setItem('reloadAt', Date.now());
+    sessionStorage.setItem('resume', JSON.stringify({ hash: location.hash, y: scrollY, shown: state.shown }));
+  } catch {
+    return;
+  }
+  location.reload();
+}
+async function checkFresh(late) {
+  if (document.visibilityState !== 'visible') return;
+  // Завантаження не вдалося або застигло, коли телефон приспав сайт.
+  if (!ready) {
+    if (loadFailed || Date.now() - START > 20e3) reloadHere();
+    return;
+  }
+  const get = (url) => inTime(fetch(url, { cache: 'no-cache' }), 8000);
+  const [meta, page] = await Promise.all([
+    get(`${chainDir(state.chain)}/meta.json`).then((r) => r.json()).catch(() => null),
+    get('./').then((r) => r.text()).catch(() => ''),
+  ]);
+  const newData = meta?.updatedAt > state.meta.updatedAt;
+  const newSite = Number(page.match(/app\.js\?v=(\d+)/)?.[1]) > APP_V;
+  if ((newData || newSite) && !isBusy(late)) reloadHere();
+}
+function onReturn() {
+  if (document.visibilityState !== 'visible' || Date.now() - freshAt < 30e3) return;
+  freshAt = Date.now();
+  checkFresh();
+  // Одразу після пробудження мережі часто ще немає — перевіряємо вдруге.
+  clearTimeout(freshTimer);
+  freshTimer = setTimeout(checkFresh, 10e3, true);
+}
+document.addEventListener('visibilitychange', onReturn);
+addEventListener('pageshow', onReturn);
+addEventListener('focus', onReturn);
+addEventListener('online', () => checkFresh(true));
+// Після такого перезавантаження — на те саме місце. Викликати до route().
+function resumePlace() {
+  let r = null;
+  try {
+    r = JSON.parse(sessionStorage.getItem('resume'));
+    sessionStorage.removeItem('resume');
+  } catch {}
+  if (!r || r.hash !== location.hash) return;
+  if (r.shown > state.shown) state.shown = r.shown;
+  if (!(r.y > 0)) return;
+  // Сторінка домальовується частинами (графік, порівняння) — пробуємо, доки не вистачить висоти або людина не почне гортати.
+  let tries = 0;
+  const stop = () => (tries = 99);
+  for (const t of ['touchstart', 'wheel', 'keydown', 'pointerdown']) addEventListener(t, stop, { once: true, passive: true });
+  const go = () => {
+    if (tries++ > 15) return;
+    if (Math.abs(scrollY - r.y) > 2) scrollTo({ top: r.y, behavior: 'instant' });
+    if (Math.abs(scrollY - r.y) > 2 || tries < 4) setTimeout(go, 150);
+  };
+  setTimeout(go, 60);
+}
+
 // На сторінці товару для пошуковиків (/p/<id>/) у #app уже є текст про товар — лишаємо його, поки не намалюється сама сторінка.
 if (!app.querySelector('.seo')) app.innerHTML = skeleton();
 if (!store.get('welcomed') && !store.get('city') && SKIN && isHome()) welcomeKind(); // наперед, щоб вікно не чекало
@@ -6140,14 +6218,19 @@ loadCities()
     bindFilters();
     bindCart();
     addEventListener('hashchange', route);
+    resumePlace();
     route();
+    ready = true;
     favToast();
     addEventListener('hashchange', maybeWelcome);
     maybeWelcome();
   })
   .catch((err) => {
     console.error(err);
-    app.innerHTML = '<p class="status">Не вдалося завантажити дані.</p>';
+    if (ready) return;
+    loadFailed = true;
+    app.innerHTML = '<p class="status">Не вдалося завантажити дані.<br><button type="button" id="reloadBtn">Спробувати ще раз</button></p>';
+    $('#reloadBtn').addEventListener('click', () => location.reload());
   });
 
 // Тестова копія (/test/) живе поряд з основним сайтом — свій service worker видаляв би кеш основного.
