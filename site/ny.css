@@ -5,6 +5,8 @@
 :root[data-ny] .ny-hat { transform-origin: 46px 6px; }
 :root[data-ny] .logo:hover .ny-hat { animation: ny-wobble .6s ease-in-out; }
 @keyframes ny-wobble { 30% { transform: rotate(-8deg); } 65% { transform: rotate(5deg); } }
+/* Вітальне вікно: місце для ковпака, щоб він не закривав рядок над назвою */
+:root[data-ny] .ts-welcome__brand { margin-top: 22px; }
 
 /* ---------- Шапка сайту: ледь помітні сніжинки. Під напівпрозорим кольором шапки — суцільне тло, щоб сніг із тла крізь неї не просвічував ---------- */
 :root[data-ui=tsinnyk][data-ny] .top {
@@ -40,7 +42,7 @@
 .ny-count__tree { font-size: 28px; line-height: 1; }
 .ny-count__txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
 .ny-count__txt b { color: #F7DC8A; }
-.ny-count__n { font: 700 22px/1 "JetBrains Mono", monospace; color: #F7DC8A; }
+.ny-count__n { font: 700 22px/1 "Golos Text", sans-serif; font-variant-numeric: tabular-nums; color: #F7DC8A; }
 .ny-count__wish { flex-basis: 100%; font-size: 13px; color: #CFE3D3; }
 /* Посилання на новорічний кошик (він у списку покупок, #/list — app.js прокручує до нього) */
 .ny-count__wish a { color: #F7DC8A; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
