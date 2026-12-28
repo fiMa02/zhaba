@@ -9,6 +9,8 @@ const app = $('#app');
 // Сторінки для пошуковиків (/stats/<місто>/, /novorichnyi-koshyk/<місто>/, .github/seo/build.mjs): місто сторінки
 // й чи прокрутити до новорічного кошика (data-scroll="ny"); адресу на #/stats чи #/list уже змінив boot.js.
 const seoCity = app.querySelector('.seo[data-city]')?.dataset.city;
+// Сторінка товару, якого зараз немає в продажу (/p/<id>/, data-gone): якщо в даних сайту його вже немає, лишаємо цей готовий текст.
+const seoGone = app.querySelector('.seo[data-gone]');
 let seoScroll = app.querySelector('.seo[data-scroll]')?.dataset.scroll;
 const state = { cities: [], chainCities: {}, chain: 'atb', city: null, chains: ['atb'], thrash: [], all: [], products: [], byId: new Map(), meta: null, shown: PAGE, shards: new Map() };
 
@@ -2807,7 +2809,7 @@ if (DEV) {
   const css = document.createElement('style');
   css.textContent = `
 .ts-dev { display: flex; align-items: center; gap: 10px; padding: 5px 16px; background: #1E4D33; color: #B8E3A0;
-  font: 600 11.5px/1.2 "JetBrains Mono", ui-monospace, Consolas, monospace; letter-spacing: .03em; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  font: 600 11.5px/1.2 "Golos Text", system-ui, sans-serif; letter-spacing: .03em; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
 .ts-dev::-webkit-scrollbar { display: none; }
 .ts-dev__label { color: #F7DC8A; font-weight: 700; letter-spacing: .1em; margin-right: 4px; }
 .ts-dev__versions { display: flex; gap: 4px; }
@@ -3614,7 +3616,7 @@ const TS_NOPHOTO =
       '<g transform="translate(52 40) scale(1.5)"><g fill="#DAD3C3"><circle cx="18" cy="16" r="12"/><circle cx="46" cy="16" r="12"/><path d="M4 34c0-11 12-18 28-18s28 7 28 18-12 18-28 18S4 45 4 34Z"/></g>' +
       '<g fill="#F4F0E6"><circle cx="18" cy="16" r="5.5"/><circle cx="46" cy="16" r="5.5"/></g>' +
       '<path d="M18 36c4.5 5 9 7 14 7s9.5-2 14-7" fill="none" stroke="#F4F0E6" stroke-width="3" stroke-linecap="round"/></g>' +
-      '<text x="100" y="158" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-size="17" font-weight="700" letter-spacing="1" fill="#9A968A">НЕМАЄ ФОТО</text></svg>',
+      '<text x="100" y="158" text-anchor="middle" font-family="Golos Text,Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="1" fill="#9A968A">НЕМАЄ ФОТО</text></svg>',
   );
 if (SKIN) {
   // Подія error не спливає — ловимо на етапі перехоплення, для всіх картинок сторінки.
@@ -4573,6 +4575,16 @@ async function renderProduct(id, slug) {
     p = await nearProduct(id);
     if (seq !== productSeq) return;
   }
+  if (!p && seoGone && +seoGone.dataset.gone === id) {
+    const adult = seoGone.hasAttribute('data-adult') && !ageOk();
+    document.title = adult ? 'Лише для повнолітніх — Жаба' : `${seoGone.querySelector('h1').textContent} — Жаба`;
+    app.innerHTML = adult ? ageGate() : backLink();
+    if (!adult) {
+      seoGone.querySelector('.seo-product .btn')?.remove(); // кнопка вела б на цю саму сторінку
+      app.append(seoGone);
+    }
+    return;
+  }
   if (!p) {
     app.innerHTML = `${backLink()}<p class="status">Товар не знайдено — можливо, його вже немає в каталозі.</p>`;
     return;
@@ -4594,6 +4606,8 @@ async function renderProduct(id, slug) {
             ? `<p class="elsewhere-box">${chainsIn(state.city.slug).includes(chainOf(p)) ? `Цього товару немає в магазині ${esc(CHAINS[chainOf(p)])} у місті ${esc(state.city.name)}` : `У місті ${esc(state.city.name)} немає магазину ${esc(CHAINS[chainOf(p)])}`}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, найближчого, де він є.</p>`
             : p._view
             ? `<p class="elsewhere-box">Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>.${state.byId.has(id) ? ` <a href="#/p/${id}">Показати для міста ${esc(state.city.name)}</a>` : ''}</p>`
+            : p.from && p.out
+              ? `<p class="elsewhere-box"><b>Зараз немає в продажу</b> в магазинах ${esc(CHAINS[chainOf(p)] || 'АТБ')} у містах, де ми стежимо за цінами. Остання ціна та історія — з міста <b>${esc(cityName(p.from))}</b>. Товар може повернутися: ціни перевіряємо щодня.</p>`
             : p.from
               ? `<p class="elsewhere-box">Цього товару немає в магазині ${esc(CHAINS[chainOf(p)] || 'АТБ')} у місті ${esc(state.city.name)}. Ціни та історія — з міста <b>${esc(cityName(p.from))}</b>, де він є.</p>`
               : p.out

@@ -4,6 +4,7 @@
 // його бачать пошуковики, а людина — поки вантажиться сайт; далі boot.js міняє адресу на /#/p/<id> (без переходу),
 // і сайт показує повноцінну сторінку товару. Плюс каталог розділів site/catalog/ і sitemap.xml.
 // Товари Сільпо — так само, але лише з одного міста (Київ).
+// Товари, що тимчасово зникли з продажу, теж мають сторінку — «Зараз немає в продажу» (goneProduct), щоб Google не отримував 404.
 // Запускається під час публікації (.github/workflows/deploy.yml) з даних у site/data; у git результат не зберігається.
 //
 //   node .github/seo/build.mjs   — локально, щоб переглянути (npm run serve → /p/<id>/)
@@ -122,10 +123,10 @@ function historyFact(hist) {
 const AGE_NOTE = `<p class="age-note">18+ · Надмірне вживання алкоголю шкідливе для вашого здоров'я. Продаж алкогольних напоїв особам до 18 років заборонено.</p>`;
 
 // Маленький графік ціни (SVG, без скриптів): ступінчаста лінія за весь відстежений період.
-function sparkline(hist) {
+function sparkline(hist, until = updated) {
   const pts = hist.filter((h) => h[1] != null).map((h) => [Date.parse(h[0]), h[1]]);
   if (pts.length < 2 || pts.every((p) => p[1] === pts[0][1])) return ''; // рівна лінія нічого не каже
-  const end = Date.parse(updated);
+  const end = Math.max(Date.parse(until), pts.at(-1)[0]);
   pts.push([end, pts.at(-1)[1]]);
   const t0 = pts[0][0];
   const span = Math.max(end - t0, 1);
@@ -234,6 +235,66 @@ ${prices.length > 1 ? `<section class="seo-sec"><h2>Де найдешевше</h
   n++;
 }
 
+// ---------- Товари, яких зараз немає в продажу ----------
+// Без сторінки Google отримує 404 і викидає товар з індексу, а товари часто повертаються. Тому сторінка лишається: остання
+// ціна, графік і напис «Зараз немає в продажу». У каталозі розділів таких товарів немає — лише в sitemap.xml.
+const GONE_DAYS = 180; // довше не було в продажу — сторінку прибираємо остаточно
+const isOld = (d) => Date.parse(updated) - Date.parse(d) > GONE_DAYS * 864e5;
+let nGone = 0;
+// shop — «АТБ» / «Сільпо»; where — «у жодному місті…» / «у Києві»; out — з якого дня немає (якщо відомо); from — де була остання ціна.
+function goneProduct({ id, c, img, shop, where, lastWhere, out, price, hist, crumbs, until }) {
+  const spark = sparkline(hist, until);
+  const facts = historyFact(hist);
+  const adult = c.group === 'Алкоголь';
+  const body = `<div class="seo"${adult ? ' data-adult' : ''} data-gone="${id}">
+<nav class="seo-crumbs">${crumbs}</nav>
+<article class="seo-product">
+${img ? `<img class="seo-product__img" src="${esc(img)}" alt="${esc(c.name)}" width="200" height="200">` : '<span></span>'}
+<div>
+<h1>${esc(c.name)}</h1>
+<p class="seo-meta">${[shop, c.brand === 'Без ТМ' ? '' : c.brand, c.category].filter(Boolean).map(esc).join(' · ')}</p>
+<p class="seo-box"><b>Зараз немає в продажу</b> ${where}${out ? ` — з ${fmtDate(out)}` : ''}. Товар може повернутися: ціни перевіряємо щодня.</p>
+<p class="seo-price">${grn(price)} <small>за ${esc(c.unit)} — остання ціна ${lastWhere}</small></p>
+${adult ? AGE_NOTE : ''}
+<a class="btn btn--primary" href="/#/p/${id}">Відкрити історію ціни</a>
+</div>
+</article>
+${spark ? `<section class="seo-sec"><h2>Як змінювалась ціна ${lastWhere}</h2>${spark.replace('class="spark"', 'class="seo-spark"')}</section>` : ''}
+${facts ? `<ul class="seo-facts">${facts}</ul>` : ''}
+</div>`;
+  const title = `${c.name} — історія цін ${shop === 'АТБ' ? 'в АТБ' : 'в Сільпо'}`;
+  const desc = `${c.name}: зараз немає в продажу ${where}. Остання ціна — ${grn(price)} ${lastWhere}. Графік зміни ціни; коли товар повернеться, тут з'явиться нова ціна.`;
+  writePage(`p/${id}`, appPage({ title, desc, canon: `/p/${id}/`, body, og: img }));
+  urls.push(`${ORIGIN}/p/${id}/`);
+  built.add(id);
+  nGone++;
+}
+{
+  // Товари, що лишилися в каталозі Києва з позначкою out, і ті, що є лише в інших містах (extra.json: from — місто, звідки ціна).
+  await fetchMissing([`cities/${HOME}/products.json`, `cities/${HOME}/extra.json`]);
+  const gone = [...read(`cities/${HOME}/products.json`, []).filter((p) => p.out), ...read(`cities/${HOME}/extra.json`, [])]
+    .filter((p) => p.price != null && catalog[p.id] && !compare[p.id] && !built.has(p.id) && catalog[p.id].group !== 'Тютюнові вироби')
+    .map((p) => ({ id: p.id, price: p.price, city: p.from || HOME }));
+  await fetchMissing([...new Set(gone.map((p) => `cities/${p.city}/history/${shard(p.id)}.json`))]);
+  for (const { id, price, city } of gone) {
+    const hist = history(city, id);
+    // З якого дня немає: початок останнього відрізка «немає в наявності» ([дата, ціна | null, стара ціна, 1]).
+    let i = hist.length;
+    while (i > 0 && (hist[i - 1][1] == null || hist[i - 1][3])) i--;
+    const out = hist[i]?.[0];
+    if (!out || isOld(out)) continue;
+    const c = catalog[id];
+    const g = c.group || 'Інше';
+    goneProduct({
+      id, c, img: /^https?:/.test(c.img || '') ? c.img : '', shop: 'АТБ', price, hist, out, until: out,
+      where: 'в магазинах АТБ у містах, де ми стежимо за цінами',
+      lastWhere: city === HOME ? 'у Києві' : `у місті ${cityName[city]}`,
+      crumbs: `<a href="/catalog/">Усі товари</a> › ${groups.has(g) ? `<a href="/catalog/${slugify(g)}/">${esc(g)}</a>` : esc(g)}`,
+    });
+  }
+}
+const goneAtb = nGone;
+
 const sorted = [...groups].sort((a, b) => a[0].localeCompare(b[0], 'uk'));
 // Каталог і розділи — теж сам сайт (як сторінки товарів): boot.js міняє адресу на /#/all, а app.js бере розділ
 // з data-group і показує «Усі товари» з фільтром за цим розділом. Між назвою й ціною — пробіл, щоб у фрагменті
@@ -322,6 +383,20 @@ ${facts ? `<ul class="seo-facts">${facts}</ul>` : ''}
   urls.push(`${ORIGIN}/p/${id}/`);
   built.add(id);
   nSilpo++;
+}
+// Сільпо: у Києві товару зараз немає, але історія ціни лишилася. Дня зникнення збір не записує — дату не показуємо.
+for (const [idStr, hist] of Object.entries(silpoHist)) {
+  const id = +idStr;
+  const c = silpoCatalog[id];
+  const last = hist.filter((h) => h[1] != null).at(-1);
+  if (!nSilpo || !c || !last || built.has(id) || c.group === 'Тютюнові вироби' || isOld(last[0])) continue;
+  const g = c.group || 'Інше';
+  goneProduct({
+    id, c, img: c.img ? (/^https?:/.test(c.img) ? c.img : SILPO_IMG + c.img) : '', shop: 'Сільпо', price: last[1], hist, until: last[0],
+    where: `в Сільпо ${silpoWhere}`,
+    lastWhere: silpoWhere,
+    crumbs: `<a href="/catalog/silpo/">Усі товари Сільпо</a> › ${silpoGroups.has(g) ? `<a href="/catalog/silpo-${slugify(g)}/">${esc(g)}</a>` : esc(g)}`,
+  });
 }
 if (nSilpo) {
   const list = [...silpoGroups].sort((a, b) => a[0].localeCompare(b[0], 'uk'));
@@ -588,4 +663,4 @@ fs.writeFileSync(
   path.join(SITE, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${u}</loc><lastmod>${updated}</lastmod></url>`).join('\n')}\n</urlset>\n`,
 );
-console.log(`SEO: сторінок товарів АТБ ${n}, Сільпо ${nSilpo}, розділів ${groups.size}, у sitemap ${urls.length} адрес`);
+console.log(`SEO: сторінок товарів АТБ ${n}, Сільпо ${nSilpo}, зараз немає в продажу: АТБ ${goneAtb}, Сільпо ${nGone - goneAtb}, розділів ${groups.size}, у sitemap ${urls.length} адрес`);
