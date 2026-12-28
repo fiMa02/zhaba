@@ -2851,6 +2851,62 @@ if (DEV) {
   document.querySelector('.top').prepend(bar);
   fbCount();
 }
+// Інформаційні панелі над шапкою — для всіх: bars.json у сховищі даних, редагує пульт (вкладка «Стан»):
+// { items: [{ id, on, text, link, linkText, bg, close }] }. Немає файлу — немає панелей. Останній вміст пам'ятаємо, щоб при
+// відкритті сторінка не стрибала. close: false — панель без хрестика, її бачать усі. Закриту панель відвідувач більше не бачить, доки не зміниться її текст.
+const barList = (v) => {
+  try { v = typeof v === 'string' ? JSON.parse(v) : v; } catch { v = null; }
+  return Array.isArray(v) ? v : [];
+};
+const barKey = (b) => `${b.id}:${b.text}`;
+// Темний чи світлий текст — за яскравістю фону.
+const barInk = (bg) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(bg.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? '#2E2A26' : '#FFFDF8';
+};
+function drawBars(items) {
+  const hidden = barList(store.get('barsOff'));
+  const html = items
+    .filter((b) => b?.on && b.text && (b.close === false || !hidden.includes(barKey(b))))
+    .map((b) => {
+      const bg = /^#[0-9a-f]{6}$/i.test(b.bg) ? b.bg : '#F7DC8A';
+      const out = /^https:\/\//.test(b.link);
+      const link = b.linkText && (out || /^#\//.test(b.link))
+        ? ` <a href="${esc(b.link)}"${out ? ' target="_blank" rel="noopener"' : ''}>${esc(b.linkText)}</a>`
+        : '';
+      const x = b.close === false ? '' : `<button type="button" data-bar="${esc(barKey(b))}" aria-label="Закрити повідомлення" title="Закрити">×</button>`;
+      return `<div class="bar${x ? '' : ' bar--fixed'}" style="--bar:${bg};--bar-ink:${barInk(bg)}"><p>${esc(b.text)}${link}</p>${x}</div>`;
+    })
+    .join('');
+  let box = document.querySelector('.bars');
+  if (!box) {
+    if (!html) return;
+    box = document.createElement('aside');
+    box.className = 'bars';
+    box.setAttribute('aria-label', 'Повідомлення сайту');
+    box.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-bar]');
+      if (!x) return;
+      store.set('barsOff', JSON.stringify([...barList(store.get('barsOff')), x.dataset.bar].slice(-20)));
+      x.closest('.bar').remove();
+    });
+    document.querySelector('.top').before(box);
+  }
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+drawBars(barList(store.get('bars')));
+fetch(`${DATA}bars.json`, { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : r.status === 404 ? {} : null))
+  .then((d) => {
+    if (!d) return;
+    const items = barList(d.items);
+    store.set('bars', JSON.stringify(items));
+    drawBars(items);
+  })
+  .catch(() => {});
 // До 10 найбільших знижок із печаткою «Чесно».
 // Розділи з непродовольчими товарами сюди не беремо.
 const TS_NO_DEALS = new Set(['Дім, одяг і дозвілля', 'Товари для дому']);
