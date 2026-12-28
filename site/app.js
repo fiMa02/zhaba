@@ -6121,11 +6121,19 @@ async function openWelcome(kind) {
   if (!SKIN) return openPlainWelcome();
   openSkinWelcome(kind || (await welcomeKind()));
 }
+// Само відкривається один раз і лише на головній: хто прийшов із пошуку одразу на товар, каталог чи статистику,
+// спершу бачить те, що шукав, а вікно — коли перейде на головну (Google теж радить не закривати вміст після пошуку).
+let welcomeAsked = false;
+function maybeWelcome() {
+  if (welcomeAsked || !isHome() || store.get('welcomed') || store.get('city') || $('#fbDlg')?.open) return;
+  welcomeAsked = true;
+  openWelcome();
+}
 // Вітальне вікно відкривається з панелі розробника (?dev=<пароль>) — кнопки в шапці немає.
 
 // На сторінці товару для пошуковиків (/p/<id>/) у #app уже є текст про товар — лишаємо його, поки не намалюється сама сторінка.
 if (!app.querySelector('.seo')) app.innerHTML = skeleton();
-if (!store.get('welcomed') && !store.get('city') && SKIN) welcomeKind(); // наперед, щоб вікно не чекало
+if (!store.get('welcomed') && !store.get('city') && SKIN && isHome()) welcomeKind(); // наперед, щоб вікно не чекало
 loadCities()
   .then(loadData)
   .then(() => {
@@ -6134,7 +6142,8 @@ loadCities()
     addEventListener('hashchange', route);
     route();
     favToast();
-    if (!store.get('welcomed') && !store.get('city')) openWelcome();
+    addEventListener('hashchange', maybeWelcome);
+    maybeWelcome();
   })
   .catch((err) => {
     console.error(err);
