@@ -808,7 +808,7 @@ function renderDevFeedback() {
 // API: не більше 4 запитів на секунду — запити йдуть по черзі.
 const GC_API = STATS_URL.replace(/\/count$/, '/api/v0');
 const GC_KEY = 'gcKey';
-const DEV_STATS = { days: 7, site: 'all' };
+const DEV_STATS = { days: 1, site: 'all' };
 let gcLast = 0;
 async function gcGet(path, params = {}) {
   const key = store.get(GC_KEY);
@@ -2855,7 +2855,7 @@ if (DEV) {
   document.querySelector('.top').prepend(bar);
   fbCount();
 }
-// Інформаційні панелі над шапкою — для всіх: bars.json у сховищі даних, редагує пульт (вкладка «Стан»):
+// Інформаційні панелі над шапкою — для всіх: bars.json у сховищі даних, редагує пульт (вкладка «Оформлення»):
 // { items: [{ id, on, text, link, linkText, bg, close }] }. Немає файлу — немає панелей. Останній вміст пам'ятаємо, щоб при
 // відкритті сторінка не стрибала. close: false — панель без хрестика, її бачать усі. Закриту панель відвідувач більше не бачить, доки не зміниться її текст.
 const barList = (v) => {
@@ -5931,7 +5931,7 @@ function openPlainWelcome() {
   el.querySelector('.welcome__go').focus({ preventScroll: true });
 }
 // «Цінник»: вітальне вікно у двох виглядах. Який показувати всім — welcome.json у сховищі даних ({ "v": "example" | "short" }),
-// перемикає пульт (вкладка «Стан»). Немає файлу чи мережі — стандартний.
+// перемикає пульт (вкладка «Оформлення»). Немає файлу чи мережі — стандартний.
 //   example — стандартний: справжній товар, у якого знижка на цінику значно більша за справжню, поряд — місто й магазин;
 //   short — додатковий: «Моє місто — … Мій магазин — …» одним коротким вікном.
 const WELCOME_BIG = ['kyiv', 'dnipro', 'kharkiv', 'odesa', 'lviv', 'zaporizhzhia'];
