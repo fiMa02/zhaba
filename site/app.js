@@ -4160,14 +4160,11 @@ function renderHome() {
   const d = todayData();
   const tabs = d ? d.tabs.filter((t) => t[2].length) : [];
   const all = `<a class="home-all" href="#/all">Усі товари <b>${state.products.length.toLocaleString('uk')}</b> →</a>`;
-  // «Траш!» — лише акції (кілька сотень), тож на його головній — плитки всіх акцій, найбільші знижки першими.
+  // «Траш!» — лише акції (кілька сотень), тож на його головній — плитки всіх акцій за розділами каталогу, найбільші знижки першими.
   const offers =
     state.chain === 'thrash'
       ? `<section class="home-block"><div class="section-head"><h2>Усі акції «Траш!» <small>${state.products.length}</small></h2></div>
-          <div class="grid">${[...state.products]
-            .sort((a, b) => (a.oldPrice ? a.price / a.oldPrice : 1) - (b.oldPrice ? b.price / b.oldPrice : 1))
-            .map((p) => card(p))
-            .join('')}</div></section>`
+          ${promoGroupsHtml([...state.products].sort((a, b) => (a.oldPrice ? a.price / a.oldPrice : 1) - (b.oldPrice ? b.price / b.oldPrice : 1)))}</section>`
       : '';
   // Мапа рівня цін — для мереж з повним каталогом; у «Траш!» лише акції, тож мапи немає.
   // На телефоні мапа — на окремій сторінці «Статистика» (нижня панель).
@@ -4179,6 +4176,7 @@ function renderHome() {
     if (map) renderHomeMap($('#homeMap'));
     if (SKIN) bindSkinHero();
     renderPromoStrip();
+    bindPromoJump();
     return;
   }
   const stale = d.date !== state.meta.updated ? ` (останній збір у цьому місті — ${fmtDate(parseDate(state.meta.updated))})` : '';
@@ -4197,6 +4195,7 @@ function renderHome() {
   if (map) renderHomeMap($('#homeMap'));
   if (SKIN) bindSkinHero();
   renderPromoStrip();
+  bindPromoJump();
 }
 
 // ---------- Акції АТБ (розділ «Акції» на atbmarket.com) ----------
@@ -4265,10 +4264,13 @@ async function renderPromos(slug) {
       <p class="note">${ended ? `Акція скінчилась ${fmtDate(parseDate(pr.until), false)}.` : pr.until ? `Діє ${promoUntil(pr)} включно.` : ''} ${items.length} ${plural(items.length, 'товар', 'товари', 'товарів')} у магазині АТБ у місті ${esc(state.city.name)}. <a href="https://www.atbmarket.com/promo/${esc(pr.slug)}" target="_blank" rel="noopener">Відкрити на atbmarket.com ↗</a></p>
     </div></div>
     ${items.length ? promoGroupsHtml(items) : '<div class="empty"><b>🏷️</b>У цьому місті товарів цієї акції зараз немає</div>'}`;
-  for (const b of app.querySelectorAll('[data-jump]')) b.onclick = () => document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth' });
+  bindPromoJump();
 }
 // Товари акції — за розділами каталогу (у порядку каталогу), усередині — найбільші знижки першими;
 // угорі — розділи-кнопки для переходу. Один розділ — без заголовків.
+function bindPromoJump() {
+  for (const b of app.querySelectorAll('[data-jump]')) b.onclick = () => document.getElementById(b.dataset.jump)?.scrollIntoView({ behavior: 'smooth' });
+}
 function promoGroupsHtml(items) {
   const order = (g) => (GROUPS.has(g) ? [...GROUPS.keys()].indexOf(g) : GROUPS.size);
   const byGroup = new Map();
