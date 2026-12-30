@@ -220,7 +220,7 @@ const cityDir = () => `${DATA}cities/${state.city.slug}`;
 // Каталоги інших мереж (поки Сільпо — один магазин у Хмельницькому) лежать у data/chains/<мережа>/<місто>/
 // у форматі АТБ, з полем chain; будує scraper/silpo.js. Товари АТБ поля chain не мають.
 // «Траш!» — лише акції, одні на всю мережу: data/chains/thrash/ без міст (будує scraper/thrash.js).
-// Тестова копія (/test/) — усі мережі. Основний сайт — АТБ і Сільпо (решта мереж — поки лише в тесті);
+// Тестова копія (/test/) — усі мережі. Основний сайт — АТБ, Сільпо й акції «Траш!» (решта мереж — поки лише в тесті);
 // код той самий, тож зміни переносяться з тесту на основний простим копіюванням файлів.
 const TEST_COPY = /\/test\//.test(location.pathname);
 const MULTI_CHAIN = true; // кілька мереж: позначки мереж, вибір магазину, порівняння
@@ -237,8 +237,8 @@ const CHAIN_SITE = {
 };
 // Мережі з каталогом по містах (data/chains/<мережа>/<місто>/), крім АТБ; «Траш!» — один каталог на всі міста.
 const CITY_CHAINS = TEST_COPY ? ['silpo', 'fora', 'metro', 'auchan', 'novus', 'tavriav', 'megamarket', 'ekomarket', 'grosh'] : ['silpo'];
-// «Траш!» (акції Сільпо-групи на всю мережу) — поки лише в тестовій копії.
-const ACTION_CHAINS = TEST_COPY ? ['thrash'] : [];
+// «Траш!» — акції Сільпо-групи, одні на всю мережу.
+const ACTION_CHAINS = ['thrash'];
 // id товару = база мережі + код. У «сім'ї» мереж коди спільні (той самий товар — той самий код):
 // f — Сільпо, «Траш!», Фора (Fozzy); z — мережі zakaz.ua (номер штрихкоду, scraper/zakaz-ids.json).
 const ID_BASE = { silpo: 10e6, thrash: 20e6, metro: 30e6, auchan: 40e6, novus: 50e6, tavriav: 60e6, megamarket: 70e6, ekomarket: 80e6, fora: 90e6, grosh: 100e6 };
@@ -552,7 +552,7 @@ function renderPrivacy() {
         '<b>GitHub Pages</b> — хостинг сайту (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">політика конфіденційності GitHub</a>);',
         '<b>Cloudflare</b> — сховище даних (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">політика Cloudflare</a>);',
         '<b>Google Fonts</b> — шрифти (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">політика Google</a>);',
-        '<b>сайти магазинів</b> (АТБ, Сільпо) — звідти завантажуються фото товарів;',
+        '<b>сайти магазинів</b> (АТБ, Сільпо, «Траш!») — звідти завантажуються фото товарів;',
         '<b>GoatCounter</b> — анонімна статистика (див. нижче);',
         '<b>відгуки</b> — якщо ви надсилаєте відгук через кнопку «Написати нам», у Cloudflare зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали. Їх читає лише власник сайту.',
       ])}
@@ -2817,13 +2817,13 @@ if (DEV) {
 .ts-dev__count[hidden] { display: none; }`;
   document.head.append(css);
   // Верхня смужка — панель розробника: перемикання між версіями сайту й вітальне вікно.
-  // Версії: основний сайт (АТБ і Сільпо) і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
+  // Версії: основний сайт (АТБ, Сільпо, «Траш!») і тестовий з усіма мережами (/test/), кожен — звичайний або «Цінник».
   const root = location.pathname.replace(TEST_COPY ? /test\/.*$/ : /[^/]*$/, '');
   // Старий дизайн (classic) — резерв, є лише на локальному перегляді.
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const versions = [
-    ['АТБ і Сільпо', root, 'tsinnyk'],
-    ['АТБ і Сільпо · старий', root, 'classic'],
+    ['Основний', root, 'tsinnyk'],
+    ['Основний · старий', root, 'classic'],
     ['Усі мережі', `${root}test/`, 'tsinnyk'],
     ['Усі мережі · старий', `${root}test/`, 'classic'],
   ].map((v, i) => [...v, i]).filter((v) => local || v[2] !== 'classic');
@@ -3483,7 +3483,7 @@ const tsChainList = () => Object.keys(CHAINS).filter((c) => (c === 'thrash' ? st
 // Перемикач мережі на головній — той самий вибір магазину, що в налаштуваннях.
 function skinChainChips() {
   if (!MULTI_CHAIN) return '';
-  const list = chainsIn(state.city.slug).filter((c) => c !== 'thrash');
+  const list = chainsIn(state.city.slug);
   if (list.length < 2) return '';
   return `<div class="ts-chains" role="group" aria-label="Мережа">${list
     .map((c) => `<button type="button" data-ts-store="${c}" aria-pressed="${c === state.chain}">${esc(CHAINS[c].toUpperCase())}</button>`)
@@ -5856,7 +5856,7 @@ function openPlainWelcome() {
       <div class="welcome__hero">
         <img src="icon.svg" alt="" width="64" height="64">
         <h2 id="welcomeTitle">Жаба — трекер цін у супермаркетах</h2>
-        <p>Щоб жаба не душила: стежте за цінами${TEST_COPY ? ' в АТБ, Сільпо, Форі та інших мережах' : ' в АТБ і Сільпо'}, перевіряйте, чи чесні акції, і купуйте вигідно.</p>
+        <p>Щоб жаба не душила: стежте за цінами${TEST_COPY ? ' в АТБ, Сільпо, Форі та інших мережах' : ' в АТБ, Сільпо й «Траш!»'}, перевіряйте, чи чесні акції, і купуйте вигідно.</p>
       </div>
       <ul class="welcome__features">${WELCOME_FEATURES.map(([icon, t, d]) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span><b>${t}</b>${d}</span></li>`).join('')}</ul>
       <div class="welcome__place">
