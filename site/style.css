@@ -1205,13 +1205,17 @@ a.dp-side:hover .dp-side__name { text-decoration: underline; }
 .dp-row__d { text-align: center; font-weight: 700; color: var(--muted); }
 .dp-row__d.good { color: var(--accent); }
 .dp-row__d.bad { color: var(--sale); }
+#dpBar .seg { flex-wrap: wrap; }
+.dp-row__act { display: grid; gap: 6px; }
+.dp-row__now { grid-column: 1 / -1; margin: 0; }
 #dpBar { margin-top: 12px; }
 #dpQ { flex: 1 1 220px; }
 @media (max-width: 700px) {
   .dp-row { grid-template-columns: minmax(0, 1fr) auto; }
   .dp-side { grid-column: 1 / -1; }
   .dp-row__d { grid-row: 3; grid-column: 1; text-align: left; }
-  .dp-row .fb-item__read { grid-row: 3; grid-column: 2; }
+  .dp-row > .fb-item__read, .dp-row__act { grid-row: 3; grid-column: 2; }
+  .dp-row__act { display: flex; }
 }
 .fb-item__new { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
 .promo-tile { position: relative; }

@@ -515,7 +515,7 @@ function renderSettings(keepScroll = false) {
 // ---------- Конфіденційність ----------
 // Чесний опис того, що сайт зберігає і куди звертається браузер. Оновлювати разом зі змінами в зборі даних
 // (аналітика, нові сторонні сервіси) — і дату PRIVACY_DATE теж.
-const PRIVACY_DATE = '19 грудня 2026';
+const PRIVACY_DATE = '31 грудня 2026';
 function renderPrivacy() {
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Конфіденційність — Жаба';
@@ -555,6 +555,7 @@ function renderPrivacy() {
         '<b>сайти магазинів</b> (АТБ, Сільпо, «Траш!») — звідти завантажуються фото товарів;',
         '<b>GoatCounter</b> — анонімна статистика (див. нижче);',
         '<b>відгуки</b> — якщо ви надсилаєте відгук через кнопку «Написати нам», у Cloudflare зберігаються ваше повідомлення, ім\'я (якщо вказали), місто й сторінка, з якої писали. Їх читає лише власник сайту.',
+        '<b>порівняння товарів</b> — якщо ви самі вибрали пару в блоці порівняння або вимкнули її, у Cloudflare зберігаються лише коди товарів, мережі й скільки разів таку пару вибрали. Хто вибрав, ми не знаємо. Так ми виправляємо хибні пари для всіх. Якщо анонімну статистику вимкнено, це теж не надсилається.',
       ])}
       <p>Рекламних мереж і cookies для стеження на сайті немає.</p>
     </section>
@@ -710,6 +711,9 @@ function fbCount() {
   if (!DEV || !key) return;
   fbApi('count', { key })
     .then((r) => fbShowCount(r.unread))
+    .catch(() => {});
+  fbApi('suggestions', { key })
+    .then((rows) => dpShowCount(rows.length))
     .catch(() => {});
 }
 function renderDevFeedback() {
@@ -2837,7 +2841,7 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome="example">Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-welcome="short">Вітальне: додаткове</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a><a class="ts-dev__btn" href="#/dev/pairs" title="Пари товарів, вибрані вручну для всіх">Порівняння</a>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome="example">Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-welcome="short">Вітальне: додаткове</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a><a class="ts-dev__btn" href="#/dev/pairs" title="Пари товарів, вибрані вручну для всіх, і пропозиції відвідувачів">Порівняння<span class="ts-dev__count" id="dpCount" hidden></span></a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
@@ -5037,7 +5041,7 @@ async function renderVs(el, p, other, onChange) {
              <p class="vs-verdict vs-verdict--${cheaper ? 'cheaper' : 'dearer'}">${verdict}</p>`
           : `<p class="note">${chosen === 0 ? 'Порівняння вимкнено.' : `Такого самого товару в ${CHAINS[other]} не знайшли.`} Виберіть товар нижче або знайдіть його пошуком.</p>`
       }
-      ${DEV ? devNote() : ''}
+      ${DEV ? devNote() : votesOff() ? '' : '<p class="note">Порівнюється не той товар? Виберіть правильний — ми побачимо це (анонімно) й зможемо виправити для всіх.</p>'}
       <div class="vs-pick">
         <div class="vs-pick__head"><b>${pick ? 'Інший товар для порівняння' : 'Схожі товари'}</b>${pick ? '<button type="button" class="vs-none">Не порівнювати</button>' : ''}</div>
         ${nearCats.length ? `<p class="note">${nearCats.length > 1 ? 'Підкатегорії' : nearWhat} в ${CHAINS[other]}: ${nearCats.map(esc).join(', ')}</p>` : ''}
@@ -5066,6 +5070,7 @@ async function renderVs(el, p, other, onChange) {
   const choose = (id) => {
     if (DEV) return save(() => setShared(p, other, id));
     setPair(p, other, id);
+    suggestPair(p, other, id);
     redraw();
   };
   paint();
@@ -5123,6 +5128,13 @@ function sharedRows() {
   });
   return main.reverse(); // найновіші — вгорі
 }
+// Лічильник нерозглянутих пропозицій на кнопці «Порівняння» в панелі розробника.
+function dpShowCount(n) {
+  const el = $('#dpCount');
+  if (!el) return;
+  el.textContent = n;
+  el.hidden = !(n > 0);
+}
 async function renderDevPairs() {
   document.querySelector('.top').classList.add('is-product');
   document.title = 'Порівняння — Жаба';
@@ -5132,12 +5144,20 @@ async function renderDevPairs() {
   }
   scrollTo(0, 0);
   app.innerHTML = `${backLink()}<h1 class="page-title">Порівняння</h1>
-    <p class="note">Пари, які ви вибрали вручну в режимі розробника. Їх бачать усі відвідувачі. Ціни — у місті ${esc(state.city.name)}.</p>
+    <p class="note" id="dpNote"></p>
     <div class="ds-bar" id="dpBar"></div>
     <div id="dpBody"><div class="sk" style="height:220px;border-radius:12px;margin-top:16px"></div></div>`;
   const body = $('#dpBody');
-  await loadShared();
-  const chains = [...new Set(sharedRows().flatMap((r) => [r.ca, r.cb]))];
+  // Пропозиції відвідувачів (потрібен ключ читання; без нього чи зі старим Worker'ом — лише власні пари).
+  let sugg = [];
+  let suggErr = '';
+  const loadSugg = async () => {
+    const key = store.get(FB_READ);
+    if (!key) throw new Error('потрібен ключ читання — введіть його на сторінці «Відгуки»');
+    sugg = await fbApi('suggestions', { key });
+  };
+  await Promise.all([loadShared(), loadSugg().catch((err) => (suggErr = err.message))]);
+  const chains = [...new Set([...sharedRows(), ...sugg].flatMap((r) => [r.ca, r.cb]))];
   await ensureChains(chains);
   await ensureExtra(chains);
   // Акція «Траш!» скінчилась — назву й фото беремо з каталогу Сільпо: коди товарів спільні.
@@ -5158,18 +5178,45 @@ async function renderDevPairs() {
       <span><span class="chain chain--${c}">${esc(CHAINS[c] || c)}</span><span class="dp-side__name">${esc(name)}</span>
       <span class="dp-side__price">${p ? `<b>${fmtPrice(p.price)} ₴</b> ${perHtml(p)}` : ''}${why ? ` <small>${esc(why)}</small>` : ''}</span></span></a>`;
   };
+  // Що сайт порівнює зараз — спільна пара чи автоматичний підбір (без власного вибору в цьому браузері).
+  const current = (id, chain) => {
+    const p = state.byId.get(id);
+    if (!p) return undefined;
+    const s = sharedPair(p, chain);
+    return s === undefined ? autoPeer(p, chain)?.id || 0 : s;
+  };
+  // Пропозиції, які нічого не змінять (така пара вже є), не показуємо.
+  const open = () => sugg.filter((r) => current(r.a, r.cb) !== r.b || (r.b && current(r.b, r.ca) !== r.a));
   let mode = 'all';
   let q = '';
   const paint = () => {
+    const users = mode === 'users';
+    const rows = users ? open() : sharedRows();
+    if (users) return paintBar(), paintList(rows, true);
+    paintBar();
+    paintList(rows, false);
+  };
+  const paintBar = () => {
     const rows = sharedRows();
     const on = rows.filter((r) => r.b).length;
-    const seg = [['all', 'Усі', rows.length], ['on', 'Порівнюються', on], ['off', 'Вимкнені', rows.length - on]];
+    const seg = [['all', 'Усі', rows.length], ['on', 'Порівнюються', on], ['off', 'Вимкнені', rows.length - on], ['users', 'Від користувачів', suggErr ? '' : open().length]];
+    dpShowCount(suggErr ? 0 : open().length);
+    $('#dpNote').textContent = mode === 'users'
+      ? 'Пари, які відвідувачі вибрали самі. «Для всіх» — увімкнути пару всім, «Відхилити» — більше не показувати тут.'
+      : `Пари, вибрані для всіх відвідувачів. Ціни — у місті ${state.city.name}.`;
     const bar = $('#dpBar');
     bar.querySelector('.seg')?.remove();
     bar.insertAdjacentHTML('afterbegin', `<div class="seg" role="group">${seg.map(([m, l, n]) => `<button type="button" data-dp="${m}" aria-pressed="${m === mode}">${l} ${n}</button>`).join('')}</div>`);
+  };
+  const now = (r) => {
+    const id = current(r.a, r.cb);
+    if (id === undefined) return 'цього товару зараз немає в продажу';
+    return id ? `зараз сайт порівнює з «${esc(info(id, r.cb).name)}»` : 'зараз не порівнюється';
+  };
+  const paintList = (rows, users) => {
     const words = norm(q).split(/\s+/).filter(Boolean);
     const list = rows.filter((r) => {
-      if (mode === 'on' ? !r.b : mode === 'off' && r.b) return false;
+      if (!users && (mode === 'on' ? !r.b : mode === 'off' && r.b)) return false;
       const text = norm(`${info(r.a, r.ca).name} ${r.b ? info(r.b, r.cb).name : ''} ${CHAINS[r.ca]} ${CHAINS[r.cb]}`);
       return words.every((w) => text.includes(w));
     });
@@ -5182,10 +5229,19 @@ async function renderDevPairs() {
             return `<li class="fb-item dp-row">${side(r.a, r.ca)}
               <span class="dp-row__d ${d > 0 ? 'bad' : d < 0 ? 'good' : ''}">${!r.b ? '✕' : d == null ? 'vs' : d === 0 ? '=' : `${d > 0 ? '+' : '−'}${Math.abs(d)}%`}</span>
               ${r.b ? side(r.b, r.cb) : `<span class="dp-side dp-side--off">Не порівнювати з ${esc(CHAINS[r.cb] || r.cb)}</span>`}
-              <button type="button" class="btn fb-item__read" data-dp-del="${esc(r.k)}">Прибрати</button></li>`;
+              ${
+                users
+                  ? `<span class="dp-row__act"><button type="button" class="btn btn--primary fb-item__read" data-dp-yes="${sugg.indexOf(r)}">✓ Для всіх</button><button type="button" class="btn fb-item__read" data-dp-no="${sugg.indexOf(r)}">Відхилити</button></span>
+              <p class="note dp-row__now">${`Вибрали: ${+r.n} ${plural(+r.n, 'раз', 'рази', 'разів')}`} · ${now(r)}</p>`
+                  : `<button type="button" class="btn fb-item__read" data-dp-del="${esc(r.k)}">Прибрати</button>`
+              }</li>`;
           })
           .join('')}</ul>`
-      : `<p class="status">${rows.length ? 'Нічого не знайдено.' : 'Поки немає жодної пари. Виберіть товар у блоці порівняння на сторінці товару.'}</p>`;
+      : users && suggErr
+        ? `<p class="status">Не вдалося отримати пропозиції: ${esc(suggErr)}.</p>`
+        : users && !rows.length
+          ? '<p class="status">Нових пропозицій від користувачів немає.</p>'
+          : `<p class="status">${rows.length ? 'Нічого не знайдено.' : 'Поки немає жодної пари. Виберіть товар у блоці порівняння на сторінці товару.'}</p>`;
   };
   const bar = $('#dpBar');
   bar.innerHTML = '<input type="search" class="vs-q" id="dpQ" placeholder="Знайти товар" autocomplete="off" aria-label="Знайти товар">';
@@ -5199,7 +5255,27 @@ async function renderDevPairs() {
     mode = b.dataset.dp;
     paint();
   };
+  // Прийняти пропозицію (пара — для всіх) чи відхилити; розглянуту сервер більше не повертає.
+  const review = async (btn, r, yes) => {
+    const li = btn.closest('.dp-row');
+    for (const x of li.querySelectorAll('button')) x.disabled = true;
+    try {
+      if (yes) {
+        const p = state.byId.get(r.a);
+        if (p) await setShared(p, r.cb, r.b);
+        else await saveShared({ [pairKey(r.a, r.cb)]: r.b, ...(r.b ? { [pairKey(r.b, r.ca)]: r.a } : {}) });
+      }
+      await fbApi('suggest-done', { key: store.get(FB_READ), a: r.a, ca: r.ca, b: r.b, cb: r.cb });
+      sugg = sugg.filter((x) => x !== r);
+      paint();
+    } catch (err) {
+      for (const x of li.querySelectorAll('button')) x.disabled = false;
+      alert(`Не вдалося зберегти: ${err.message}`);
+    }
+  };
   body.onclick = async (e) => {
+    const act = e.target.closest('[data-dp-yes], [data-dp-no]');
+    if (act) return review(act, sugg[+(act.dataset.dpYes ?? act.dataset.dpNo)], 'dpYes' in act.dataset);
     const b = e.target.closest('[data-dp-del]');
     if (!b || !confirm('Прибрати цю пару для всіх? Сайт знову підбиратиме товар автоматично.')) return;
     b.disabled = true;
@@ -5373,6 +5449,23 @@ async function setShared(p, chain, id) {
   dropOwn(p, chain);
   const x = id && state.byId.get(id);
   if (x) dropOwn(x, mine);
+}
+// Не надсилаємо, якщо людина вимкнула анонімну статистику (чи просить про це браузер). На /test/ — надсилаємо: там більше мереж.
+const votesOff = () => DEV || store.get('noStats') === '1' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+// Відвідувач вибрав пару сам — анонімно передаємо її власникові (коди товарів і мережі, більше нічого): він перегляне її на
+// #/dev/pairs і, якщо вона правильна, ввімкне для всіх. Ту саму пару з одного браузера — лише раз.
+function suggestPair(p, chain, id) {
+  if (votesOff() || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
+  let sent = [];
+  try {
+    sent = JSON.parse(store.get('pairsSent') || '[]');
+  } catch {}
+  const mine = chainOf(p);
+  const k = id && id < p.id ? `${id}>${mine}>${p.id}` : `${p.id}>${chain}>${id}`;
+  if (sent.includes(k)) return;
+  fbApi('suggest', { a: p.id, ca: mine, b: id, cb: chain })
+    .then(() => store.set('pairsSent', JSON.stringify([...sent, k].slice(-300))))
+    .catch(() => {});
 }
 function dropOwn(p, chain) {
   delete pairs[pairKey(p.id, chain)];
