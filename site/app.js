@@ -1549,7 +1549,9 @@ async function loadData() {
     // для «Чесних знижок дня», не вантажачи каталоги всіх мереж.
     SKIN && MULTI_CHAIN ? optional(`${DATA}chains/deals/${state.city.slug}.json`, null) : null,
     ...eager.map((c) => chainProducts(c)),
+    loadShared(),
   ]);
+  lists.pop(); // loadShared — не список товарів
   await withCatalog(extra);
   // Акції «Траш!» — якщо в місті є його магазини. До state.chains (порівняння каталогів) не входять: це лише акції.
   const hasThrash = state.chainCities.thrash?.some((c) => c.slug === state.city.slug);
@@ -4742,6 +4744,14 @@ let pairs = {};
 try {
   pairs = JSON.parse(store.get('pairs') || '{}');
 } catch {}
+// Пари, які вибрав власник сайту в режимі розробника, — для всіх відвідувачів: pairs.json у сховищі даних, той самий
+// запис { 'id>мережа': id | 0 }. Записує Cloudflare Worker (/pairs, з ключем читання відгуків). Власний вибір відвідувача — головніший.
+let shared = {};
+const loadShared = () =>
+  fetch(`${DATA}pairs.json${DEV ? `?t=${Date.now()}` : ''}`)
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((x) => (shared = x && typeof x === 'object' ? x : {}))
+    .catch(() => {});
 // Службові слова й упаковка (за першими 5 літерами) — не відрізняють товари.
 const MATCH_STOP = new Set(
   'з зі із та і й в у на для без по тм гат шт вагов фасов лісов преміум тетра пляшк стака пакет банка фольг флако фільт мрц тек стери пасте ультр натур упако скло пет об ск бут кор'.split(' '),
@@ -4950,6 +4960,7 @@ const loadChainCats = () =>
   (chainCats ||= fetch(`${DATA}chains/silpo/categories.json`)
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null));
+let devMsg = ''; // «Збережено» після перемальовування (режим розробника)
 async function renderVs(el, p, other, onChange) {
   const mine = chainOf(p);
   // Вкладки перемикають швидше, ніж вантажиться відповідність підкатегорій: малюємо лише останній виклик.
@@ -4961,7 +4972,7 @@ async function renderVs(el, p, other, onChange) {
     .map((x) => [x, matchScore(p, x)])
     .filter(([, sc]) => sc >= MATCH_SHOW)
     .sort((a, b) => b[1] - a[1]);
-  const chosen = getPair(p, other);
+  const chosen = getPair(p, other) ?? sharedPair(p, other);
   const pick = peerOf(p, other);
   // Такого самого товару немає — схожі й пошук лише з відповідних підкатегорій іншої мережі
   // (якщо відповідність невідома чи там порожньо — з того самого розділу).
@@ -4982,6 +4993,12 @@ async function renderVs(el, p, other, onChange) {
   const nearSet = new Set(near);
   const nearRanked = pick ? ranked : ranked.filter(([x]) => nearSet.has(x));
   let q = '';
+  const devNote = () => {
+    const n = Object.keys(ownPairs()).length;
+    return `<p class="note vs-dev"><b>${devMsg || 'Режим розробника: ваш вибір побачать усі відвідувачі'}</b>${
+      pairKey(p.id, other) in shared ? '<button type="button" class="vs-none" data-vs-auto>Повернути автоматичний підбір</button>' : ''
+    }${n ? `<button type="button" class="vs-none" data-vs-own>Показати всім пари, вибрані раніше в цьому браузері (${Math.ceil(n / 2)})</button>` : ''}</p>`;
+  };
   const paint = () => {
     // Висновок — різниця за одиницю товару (шт чи кг), під ним дрібніше — за 1 кг/л (якщо вона відома й інша).
     let verdict = '';
@@ -5019,6 +5036,7 @@ async function renderVs(el, p, other, onChange) {
              <p class="vs-verdict vs-verdict--${cheaper ? 'cheaper' : 'dearer'}">${verdict}</p>`
           : `<p class="note">${chosen === 0 ? 'Порівняння вимкнено.' : `Такого самого товару в ${CHAINS[other]} не знайшли.`} Виберіть товар нижче або знайдіть його пошуком.</p>`
       }
+      ${DEV ? devNote() : ''}
       <div class="vs-pick">
         <div class="vs-pick__head"><b>${pick ? 'Інший товар для порівняння' : 'Схожі товари'}</b>${pick ? '<button type="button" class="vs-none">Не порівнювати</button>' : ''}</div>
         ${nearCats.length ? `<p class="note">${nearCats.length > 1 ? 'Підкатегорії' : nearWhat} в ${CHAINS[other]}: ${nearCats.map(esc).join(', ')}</p>` : ''}
@@ -5026,12 +5044,31 @@ async function renderVs(el, p, other, onChange) {
         <div class="vs-list">${list.length ? list.map(([x]) => vsRow(x, pick?.id)).join('') : `<p class="note">${words.length ? 'Нічого не знайдено' : 'Схожих товарів немає'}</p>`}</div>
       </div>`;
   };
-  const choose = (id) => {
-    setPair(p, other, id);
+  const redraw = () => {
     renderVs(el, p, other, onChange);
     onChange?.();
   };
+  // У режимі розробника вибір зберігається для всіх відвідувачів, у решти — лише в їхньому браузері.
+  const save = async (job) => {
+    const note = el.querySelector('.vs-dev');
+    el.classList.add('is-loading');
+    try {
+      await job();
+      devMsg = '✓ Збережено для всіх';
+      redraw();
+    } catch (err) {
+      if (note) note.querySelector('b').textContent = `Не збережено: ${err.message}`;
+    } finally {
+      el.classList.remove('is-loading');
+    }
+  };
+  const choose = (id) => {
+    if (DEV) return save(() => setShared(p, other, id));
+    setPair(p, other, id);
+    redraw();
+  };
   paint();
+  devMsg = '';
   el.oninput = (e) => {
     if (!e.target.matches('.vs-q')) return;
     q = e.target.value;
@@ -5044,6 +5081,13 @@ async function renderVs(el, p, other, onChange) {
   el.onclick = (e) => {
     const row = e.target.closest('[data-pick]');
     if (row) choose(+row.dataset.pick);
+    else if (e.target.closest('[data-vs-auto]')) save(() => setShared(p, other, null));
+    else if (e.target.closest('[data-vs-own]'))
+      save(async () => {
+        await saveShared(ownPairs());
+        pairs = {};
+        store.set('pairs', '{}');
+      });
     else if (e.target.closest('.vs-none')) choose(0);
   };
 }
@@ -5143,6 +5187,71 @@ function setPair(p, chain, id) {
   if (id) pairs[pairKey(id, mine)] = p.id;
   store.set('pairs', JSON.stringify(pairs));
 }
+// Спільна пара товару p у мережі chain: id, 0 («не порівнювати») чи undefined. У «сім'ї» мереж коди товарів спільні, тож пара
+// АТБ ↔ Сільпо діє і для того самого товару в «Траш!» чи Форі, якщо для них не вибрано окремо.
+function sharedPair(p, chain) {
+  const k = pairKey(p.id, chain);
+  if (k in shared) return shared[k];
+  const mine = chainOf(p);
+  if (FAMILY[mine] === FAMILY[chain]) return undefined;
+  const kin = (c) => [c, ...Object.keys(FAMILY).filter((x) => x !== c && FAMILY[c] && FAMILY[x] === FAMILY[c])];
+  for (const m of kin(mine))
+    for (const c of kin(chain)) {
+      const id = shared[pairKey(m === mine ? p.id : p.id - ID_BASE[mine] + ID_BASE[m], c)];
+      if (!id) continue;
+      const own = c === chain ? id : id - ID_BASE[c] + ID_BASE[chain];
+      if (c === chain || state.byId.has(own)) return own;
+    }
+  return undefined;
+}
+// Зберегти зміни спільних пар ({ ключ: id | 0 | null — прибрати }) для всіх. Ключ — той самий, що для читання відгуків.
+async function saveShared(set) {
+  let key = store.get(FB_READ);
+  if (!key) {
+    key = (prompt('Ключ читання відгуків (у файлі dev-link.txt) — він потрібен, щоб зберігати пари для всіх:') || '').trim();
+    if (!key) throw new Error('потрібен ключ');
+  }
+  try {
+    await fbApi('pairs', { key, set });
+  } catch (err) {
+    if (!err.auth) throw err;
+    store.set(FB_READ, '');
+    throw new Error('ключ не підходить, спробуйте ще раз');
+  }
+  store.set(FB_READ, key);
+  for (const [k, v] of Object.entries(set)) {
+    if (v === null) delete shared[k];
+    else shared[k] = v;
+  }
+}
+// Власник вибрав пару (id), вимкнув порівняння (0) чи повернув автоматичний підбір (null).
+async function setShared(p, chain, id) {
+  const mine = chainOf(p);
+  const k = pairKey(p.id, chain);
+  const set = {};
+  if (shared[k] && shared[pairKey(shared[k], mine)] === p.id) set[pairKey(shared[k], mine)] = null;
+  set[k] = id;
+  // Автоматична пара виявилась хибною — вимикаємо її і з боку того товару (повернули автоматичний підбір — вмикаємо).
+  const auto = autoPeer(p, chain);
+  if (auto && auto.id !== id && autoPeer(auto, mine) === p) {
+    const back = pairKey(auto.id, mine);
+    if (id === null ? shared[back] === 0 : !(back in shared) || back in set) set[back] = id === null ? null : 0;
+  }
+  if (id) set[pairKey(id, mine)] = p.id;
+  await saveShared(set);
+  // Свої старі записи про ці товари прибираємо — інакше вони перекрили б спільну пару в цьому браузері.
+  dropOwn(p, chain);
+  const x = id && state.byId.get(id);
+  if (x) dropOwn(x, mine);
+}
+function dropOwn(p, chain) {
+  delete pairs[pairKey(p.id, chain)];
+  if (chain === vsOther(p)) delete pairs[p.id];
+  store.set('pairs', JSON.stringify(pairs));
+}
+// Пари, вибрані в цьому браузері до появи спільних (старі записи без мережі — з мережею, з якою тоді порівнювали).
+const ownPairs = () =>
+  Object.fromEntries(Object.entries(pairs).map(([k, v]) => [k.includes('>') ? k : pairKey(k, chainById(+k) === 'atb' ? 'silpo' : 'atb'), v]));
 // Товари мережі chain у місті (без цін з інших міст) — для пошуку такого самого товару; оновлюються, коли
 // state.all змінюється (інше місто, довантажені мережі).
 let itemsFor = null;
@@ -5160,15 +5269,27 @@ function chainItems(chain) {
 function peerOf(p, chain) {
   const mine = chainOf(p);
   if (chain === mine) return null;
-  if (peersFor !== state.all) {
-    peersFor = state.all;
-    peers = new Map();
-  }
   const chosen = getPair(p, chain);
   if (chosen === 0) return null;
   if (chosen) {
     const x = state.byId.get(chosen);
     if (x && chainOf(x) === chain) return x;
+  }
+  const common = sharedPair(p, chain);
+  if (common === 0) return null;
+  if (common) {
+    // Вибраного товару в цьому місті немає — не порівнюємо: автоматичний підбір власник уже визнав хибним.
+    const x = state.byId.get(common);
+    return x && chainOf(x) === chain && !x.from && !x.out ? x : null;
+  }
+  return autoPeer(p, chain);
+}
+// Автоматичний підбір — за кодом чи назвою, без вибраних вручну пар.
+function autoPeer(p, chain) {
+  const mine = chainOf(p);
+  if (peersFor !== state.all) {
+    peersFor = state.all;
+    peers = new Map();
   }
   const key = `${chain}/${p.id}`;
   if (peers.has(key)) return peers.get(key);
