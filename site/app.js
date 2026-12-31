@@ -1451,7 +1451,8 @@ async function chainProducts(c, slug = state.city.slug) {
       .catch(() => []),
     NATIONAL.has(c) ? {} : chainCatalog(c),
   ]);
-  return list.map((p) => (cat[p.id] ? { ...cat[p.id], ...p } : p));
+  // Мережа — з теки, а не за id: у кількох десятків наборів Сільпо код понад 10 млн, і їхні id — у діапазоні «Траш!».
+  return list.map((p) => ({ ...cat[p.id], ...p, chain: c }));
 }
 
 // Товари інших мереж міста, яких ще немає в state.all (усі разом — десятки тисяч, тож вантажимо лише потрібні).
@@ -1505,7 +1506,7 @@ async function ensureExtra(chains) {
     const [list, cat] = lists[i];
     for (const x of list) {
       if (state.byId.has(x.id) || !cat[x.id]) continue;
-      const p = expand({ ...cat[x.id], ...x });
+      const p = expand({ ...cat[x.id], ...x, chain: c });
       p._q = norm(`${p.name} ${p.brand ?? ''}`);
       p._per = perUnit(p);
       state.byId.set(p.id, p);
@@ -2836,7 +2837,7 @@ if (DEV) {
     <nav class="ts-dev__versions" aria-label="Версії сайту">${versions
       .map(([label, path, ui, i]) => `<a href="${path}?ui=${ui}" data-ts-ver${i === here ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>
-    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome="example">Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-welcome="short">Вітальне: додаткове</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a>`;
+    ${SKIN ? '<button type="button" class="ts-dev__btn" data-ts-frog>Жаба, стрибай</button>' : ''}<button type="button" class="ts-dev__btn" data-ts-theme>Тема: світла / темна</button><button type="button" class="ts-dev__btn" data-ts-welcome="example">Вітальне вікно</button><button type="button" class="ts-dev__btn" data-ts-welcome="short">Вітальне: додаткове</button><button type="button" class="ts-dev__btn" data-ts-age>18+: ${ageOk() ? 'підтверджено' : 'не підтверджено'}</button><a class="ts-dev__btn" href="#/dev/stats">Статистика сайту</a><a class="ts-dev__btn" href="#/dev/feedback" title="Непрочитані відгуки">Відгуки<span class="ts-dev__count" id="fbCount" hidden></span></a><a class="ts-dev__btn" href="#/dev/pairs" title="Пари товарів, вибрані вручну для всіх">Порівняння</a>`;
   // Перехід між версіями — на ту саму сторінку (#/…).
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('[data-ts-ver]');
@@ -5092,6 +5093,134 @@ async function renderVs(el, p, other, onChange) {
   };
 }
 
+// ---------- Сторінка власника: пари, вибрані вручну для всіх (#/dev/pairs) ----------
+// Рядок — одна пара ({ a, ca, b, cb }: товари й мережі; b === 0 — «не порівнювати»), навіть якщо записана з обох боків.
+function sharedRows() {
+  const rows = [];
+  const seen = new Set();
+  const chainFor = (id) => {
+    const p = state.byId.get(id);
+    return p ? chainOf(p) : chainById(id);
+  };
+  for (const [k, v] of Object.entries(shared)) {
+    if (seen.has(k)) continue;
+    const [id, cb] = k.split('>');
+    const a = +id;
+    const ca = chainFor(a);
+    if (v) {
+      const back = pairKey(v, ca);
+      if (shared[back] === a) seen.add(back);
+      // АТБ — завжди ліворуч.
+      rows.push(cb === 'atb' ? { a: v, ca: cb, b: a, cb: ca, k } : { a, ca, b: v, cb, k });
+    } else rows.push({ a, ca, b: 0, cb, k });
+  }
+  // Вимкнена хибна пара з боку іншого товару — частина рядка, де власник її замінив чи вимкнув.
+  const main = rows.filter((r) => {
+    if (r.b) return true;
+    const p = state.byId.get(r.a);
+    const auto = p && autoPeer(p, r.cb);
+    return !(auto && r.ca !== 'atb' && pairKey(auto.id, r.ca) in shared);
+  });
+  return main.reverse(); // найновіші — вгорі
+}
+async function renderDevPairs() {
+  document.querySelector('.top').classList.add('is-product');
+  document.title = 'Порівняння — Жаба';
+  if (!DEV) {
+    app.innerHTML = '<p class="status">Сторінка доступна лише з панеллю розробника.</p>';
+    return;
+  }
+  scrollTo(0, 0);
+  app.innerHTML = `${backLink()}<h1 class="page-title">Порівняння</h1>
+    <p class="note">Пари, які ви вибрали вручну в режимі розробника. Їх бачать усі відвідувачі. Ціни — у місті ${esc(state.city.name)}.</p>
+    <div class="ds-bar" id="dpBar"></div>
+    <div id="dpBody"><div class="sk" style="height:220px;border-radius:12px;margin-top:16px"></div></div>`;
+  const body = $('#dpBody');
+  await loadShared();
+  const chains = [...new Set(sharedRows().flatMap((r) => [r.ca, r.cb]))];
+  await ensureChains(chains);
+  await ensureExtra(chains);
+  // Акція «Траш!» скінчилась — назву й фото беремо з каталогу Сільпо: коди товарів спільні.
+  const names = { silpo: await chainCatalog('silpo') };
+  if (!body.isConnected) return;
+  const info = (id, c) => {
+    const p = state.byId.get(id);
+    if (p && chainOf(p) === c) return { name: p.name, img: p.img, p };
+    const sid = FAMILY[c] === 'f' ? id - ID_BASE[c] + ID_BASE.silpo : id;
+    const x = c !== 'atb' && names.silpo[sid];
+    if (x) return { name: x.name, img: expand({ ...x, id: sid, chain: 'silpo' }).img };
+    return { name: `Товар №${id}` };
+  };
+  const side = (id, c) => {
+    const { name, img, p } = info(id, c);
+    const why = !p ? (c === 'thrash' ? 'акція скінчилась' : 'немає в продажу') : p.out ? 'немає в наявності' : p.from ? `немає в цьому місті (ціна — ${cityName(p.from)})` : '';
+    return `<a class="dp-side" href="#/p/${id}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="dp-side__no"></span>'}
+      <span><span class="chain chain--${c}">${esc(CHAINS[c] || c)}</span><span class="dp-side__name">${esc(name)}</span>
+      <span class="dp-side__price">${p ? `<b>${fmtPrice(p.price)} ₴</b> ${perHtml(p)}` : ''}${why ? ` <small>${esc(why)}</small>` : ''}</span></span></a>`;
+  };
+  let mode = 'all';
+  let q = '';
+  const paint = () => {
+    const rows = sharedRows();
+    const on = rows.filter((r) => r.b).length;
+    const seg = [['all', 'Усі', rows.length], ['on', 'Порівнюються', on], ['off', 'Вимкнені', rows.length - on]];
+    const bar = $('#dpBar');
+    bar.querySelector('.seg')?.remove();
+    bar.insertAdjacentHTML('afterbegin', `<div class="seg" role="group">${seg.map(([m, l, n]) => `<button type="button" data-dp="${m}" aria-pressed="${m === mode}">${l} ${n}</button>`).join('')}</div>`);
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    const list = rows.filter((r) => {
+      if (mode === 'on' ? !r.b : mode === 'off' && r.b) return false;
+      const text = norm(`${info(r.a, r.ca).name} ${r.b ? info(r.b, r.cb).name : ''} ${CHAINS[r.ca]} ${CHAINS[r.cb]}`);
+      return words.every((w) => text.includes(w));
+    });
+    body.innerHTML = list.length
+      ? `<ul class="fb-list">${list
+          .map((r) => {
+            const pa = state.byId.get(r.a);
+            const pb = r.b && state.byId.get(r.b);
+            const d = pa && pb ? vsDiff(pa, pb).d : null;
+            return `<li class="fb-item dp-row">${side(r.a, r.ca)}
+              <span class="dp-row__d ${d > 0 ? 'bad' : d < 0 ? 'good' : ''}">${!r.b ? '✕' : d == null ? 'vs' : d === 0 ? '=' : `${d > 0 ? '+' : '−'}${Math.abs(d)}%`}</span>
+              ${r.b ? side(r.b, r.cb) : `<span class="dp-side dp-side--off">Не порівнювати з ${esc(CHAINS[r.cb] || r.cb)}</span>`}
+              <button type="button" class="btn fb-item__read" data-dp-del="${esc(r.k)}">Прибрати</button></li>`;
+          })
+          .join('')}</ul>`
+      : `<p class="status">${rows.length ? 'Нічого не знайдено.' : 'Поки немає жодної пари. Виберіть товар у блоці порівняння на сторінці товару.'}</p>`;
+  };
+  const bar = $('#dpBar');
+  bar.innerHTML = '<input type="search" class="vs-q" id="dpQ" placeholder="Знайти товар" autocomplete="off" aria-label="Знайти товар">';
+  $('#dpQ').oninput = (e) => {
+    q = e.target.value;
+    paint();
+  };
+  bar.onclick = (e) => {
+    const b = e.target.closest('[data-dp]');
+    if (!b) return;
+    mode = b.dataset.dp;
+    paint();
+  };
+  body.onclick = async (e) => {
+    const b = e.target.closest('[data-dp-del]');
+    if (!b || !confirm('Прибрати цю пару для всіх? Сайт знову підбиратиме товар автоматично.')) return;
+    b.disabled = true;
+    const k = b.dataset.dpDel;
+    const [id, chain] = k.split('>');
+    const p = state.byId.get(+id);
+    try {
+      if (p) await setShared(p, chain, null);
+      else {
+        const back = shared[k] && pairKey(shared[k], chainById(+id));
+        await saveShared({ [k]: null, ...(back && shared[back] === +id ? { [back]: null } : {}) });
+      }
+      paint();
+    } catch (err) {
+      b.disabled = false;
+      alert(`Не вдалося прибрати: ${err.message}`);
+    }
+  };
+  paint();
+}
+
 // Інші мережі, з якими можна порівняти товар у цьому місті («Траш!» — лише акції, якщо він тут є).
 const otherChains = (p) => Object.keys(CHAINS).filter((c) => c !== chainOf(p) && (c === 'thrash' ? state.thrash.length : state.chains.includes(c)));
 let vsTab = null; // остання відкрита вкладка — щоб на наступному товарі відкрилась та сама мережа
@@ -5200,7 +5329,8 @@ function sharedPair(p, chain) {
       const id = shared[pairKey(m === mine ? p.id : p.id - ID_BASE[mine] + ID_BASE[m], c)];
       if (!id) continue;
       const own = c === chain ? id : id - ID_BASE[c] + ID_BASE[chain];
-      if (c === chain || state.byId.has(own)) return own;
+      const x = state.byId.get(own);
+      if (c === chain || (x && chainOf(x) === chain)) return own;
     }
   return undefined;
 }
@@ -5251,7 +5381,7 @@ function dropOwn(p, chain) {
 }
 // Пари, вибрані в цьому браузері до появи спільних (старі записи без мережі — з мережею, з якою тоді порівнювали).
 const ownPairs = () =>
-  Object.fromEntries(Object.entries(pairs).map(([k, v]) => [k.includes('>') ? k : pairKey(k, chainById(+k) === 'atb' ? 'silpo' : 'atb'), v]));
+  Object.fromEntries(Object.entries(pairs).map(([k, v]) => [k.includes('>') ? k : pairKey(k, v ? chainById(v) : chainById(+k) === 'atb' ? 'silpo' : 'atb'), v]));
 // Товари мережі chain у місті (без цін з інших міст) — для пошуку такого самого товару; оновлюються, коли
 // state.all змінюється (інше місто, довантажені мережі).
 let itemsFor = null;
@@ -5849,7 +5979,7 @@ let favFromBack = '#/';
 const backLink = (to = backTo) => {
   const p = to.startsWith('#/p/') && state.byId.get(parseInt(to.slice(4), 10));
   const name = p && (p.name.length > 40 ? `${p.name.slice(0, 38).trim()}…` : p.name);
-  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/dev/feedback' ? 'Відгуки' : to === '#/promo' ? 'Акції АТБ' : to.startsWith('#/promo/') ? 'Акція' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
+  const label = p ? name : to.startsWith('#/today') ? 'Що змінилося' : to === '#/fav' ? 'Обране' : to === '#/list' ? 'Список покупок' : to === '#/settings' ? 'Налаштування' : to === '#/stats' ? 'Статистика' : to === '#/privacy' ? 'Конфіденційність' : to === '#/dev/stats' ? 'Статистика сайту' : to === '#/dev/feedback' ? 'Відгуки' : to === '#/dev/pairs' ? 'Порівняння' : to === '#/promo' ? 'Акції АТБ' : to.startsWith('#/promo/') ? 'Акція' : BETA && to !== '#/all' ? 'Головна' : 'Усі товари';
   return `<a class="back" href="${esc(to)}">← ${esc(label)}</a>`;
 };
 
@@ -5925,6 +6055,7 @@ function route(e) {
       else if (location.hash === '#/privacy') renderPrivacy();
       else if (location.hash === '#/dev/stats') renderDevStats();
       else if (location.hash === '#/dev/feedback') renderDevFeedback();
+      else if (location.hash === '#/dev/pairs') renderDevPairs();
       else if (onStats) renderStatsPage();
       else if (onCart) {
         scrollTo(0, 0);
