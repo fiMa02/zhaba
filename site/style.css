@@ -1193,6 +1193,26 @@ html:not(.age-ok) .ts-sug__item.card--18 > :is(img, span, b) { filter: blur(6px)
 .fb-item__read { height: 30px; padding: 0 12px; font-size: 13px; }
 .fb-item--read { opacity: 0.6; }
 .fb-item--read:hover { opacity: 1; }
+/* Пари, вибрані вручну (#/dev/pairs) */
+.dp-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+.dp-side { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; min-width: 0; }
+.dp-side > span:last-child { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.dp-side img, .dp-side__no { flex: none; width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 8px; }
+.dp-side__name { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+a.dp-side:hover .dp-side__name { text-decoration: underline; }
+.dp-side__price { font-size: 14px; }
+.dp-side__price small, .dp-side--off { color: var(--muted); font-size: 13px; }
+.dp-row__d { text-align: center; font-weight: 700; color: var(--muted); }
+.dp-row__d.good { color: var(--accent); }
+.dp-row__d.bad { color: var(--sale); }
+#dpBar { margin-top: 12px; }
+#dpQ { flex: 1 1 220px; }
+@media (max-width: 700px) {
+  .dp-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .dp-side { grid-column: 1 / -1; }
+  .dp-row__d { grid-row: 3; grid-column: 1; text-align: left; }
+  .dp-row .fb-item__read { grid-row: 3; grid-column: 2; }
+}
 .fb-item__new { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
 .promo-tile { position: relative; }
 html:not(.age-ok) .promo-tile.card--18 > :is(img, span:not(.age-badge)) { filter: blur(10px); user-select: none; }
